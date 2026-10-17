@@ -5,11 +5,11 @@ import { completeAdministrativeAction, getAdministrativeAccount, getAdministrati
   type AdministrativeAccount, type AdministrativeAction, type AdministrativeAudit, type AdministrativeRequest } from '../administration/administrationApi'
 import { ApiError } from '../api/apiClient'
 import { getErrorMessages } from '../auth/errorMessages'
-import type { VerificationChallenge, VerificationProof } from '../auth/loginVerificationApi'
+import type { MfaMethod, VerificationChallenge, VerificationProof } from '../auth/loginVerificationApi'
 import { useAuth } from '../auth/useAuth'
 import { ErrorSummary } from '../components/ErrorSummary'
 import { PageLoadFeedback } from '../components/PageLoadFeedback'
-import { VerificationCodeFields } from '../components/VerificationCodeFields'
+import { AdministrativeVerificationFields } from '../components/AdministrativeVerificationFields'
 import { ApplicationAdministrationNav } from '../components/ApplicationAdministrationNav'
 import { AppLink } from '../routing/AppLink'
 import { useUnsavedChangesGuard } from '../routing/useUnsavedChangesGuard'
@@ -27,7 +27,7 @@ export function ApplicationAdministrationPage() {
   if (!user.loginVerificationEnabled) return <PageFrame>
     <h1>Application administration</h1><p>MFA must be enabled and completed at sign-in before you can use operator tools.</p>
     <AppLink to="/settings/account">Set up MFA in Account settings</AppLink></PageFrame>
-  return <AdministrationContent />
+  return <AdministrationContent key={user.id} />
 }
 function AdministrationContent() {
   const id = useId()
@@ -56,7 +56,11 @@ function AdministrationContent() {
   const accountLoad = usePageLoad('admin-account')
   const accountRun = accountLoad.run
   useEffect(() => {
-    if (requestedAccountId) void accountRun(() => getAdministrativeAccount(requestedAccountId), data => { setSelected(data); setAction('PasswordResetEmail') })
+    if (requestedAccountId) void accountRun(() => getAdministrativeAccount(requestedAccountId), data => {
+      setSelected(data)
+      const requestedAction = new URLSearchParams(window.location.search).get('action')
+      setAction(requestedAction === 'MfaRecoveryEmail' && data.canSendMfaRecoveryEmail ? 'MfaRecoveryEmail' : requestedAction === 'RevokeSessions' ? 'RevokeSessions' : 'PasswordResetEmail')
+    })
   }, [requestedAccountId, accountRun])
   const auditLoad = usePageLoad('admin-audit')
   const auditRun = auditLoad.run
@@ -77,11 +81,12 @@ function AdministrationContent() {
     await accountLoad.run(() => getAdministrativeAccount(account.id), data => { setSelected(data); setAction('PasswordResetEmail') })
   }
   const canAct = Boolean(selected && !selected.isApplicationAdministrator && accountLoad.isFresh && !busy && !unconfirmedResult)
-  const request = async (resend = false) => {
+  const request = async (resend = false, method?: MfaMethod) => {
     if (pending.current || !canAct || !selected || !password || reason.trim().length < 5) return
     pending.current = true; setBusy(true); setErrors([]); setNotice('')
-    const next = resend && operation ? operation : { operationId: crypto.randomUUID(), targetUserId: selected.id,
-      action, reason: reason.trim(), version: selected.version, currentPassword: password }
+    const next: AdministrativeRequest = operation ? { ...operation, ...(method ? { verificationMethod: method } : {}) } : { operationId: crypto.randomUUID(), targetUserId: selected.id,
+      action, reason: reason.trim(), version: selected.version, currentPassword: password, ...(method ? { verificationMethod: method } : {}) }
+    setProof(undefined)
     try {
       const value = resend && challenge ? await resendAdministrativeCode(next, challenge.challengeId) : await prepareAdministrativeAction(next)
       if (active.current) { setOperation(next); setChallenge(value); setProof({ challengeId: value.challengeId, code: '', useRecoveryCode: false }) }
@@ -106,7 +111,7 @@ function AdministrationContent() {
         // any support mutation/email. Network and server failures remain unknown.
         const rejected = error instanceof ApiError && [400, 401, 403, 404, 409, 429].includes(error.status)
         if (rejected) setUnconfirmedResult(null)
-        setNotice(rejected ? 'The request was rejected; no support action was performed. Review the error and request a new MFA code to retry. Nothing will retry automatically.' :
+        setNotice(rejected ? 'The request was rejected; no support action was performed. Review the error and start fresh MFA verification to retry. Nothing will retry automatically.' :
           'The action result has not been confirmed. Check the recorded result before starting another action. No automatic retry will occur.')
       }
     } finally { pending.current = false; if (active.current) setBusy(false) }
@@ -159,11 +164,12 @@ function AdministrationContent() {
           <dt>MFA</dt><dd>{selected.mfaEnabled ? 'On' : 'Off'}</dd>
           <dt>Sign-in lockout</dt><dd>{selected.lockedUntilUtc ? `Until ${new Date(selected.lockedUntilUtc).toLocaleString()}` : 'Not locked'}</dd>
           <dt>Account ID</dt><dd><code>{selected.id}</code></dd></dl>
+        {accountLoad.isFresh && <p><AppLink to={`/admin/mfa?account=${encodeURIComponent(selected.id)}`}>View enrolled methods and MFA support options</AppLink></p>}
         {selected.isApplicationAdministrator ? <p className="notice-card">Application-administrator accounts cannot be changed with these support tools.</p> : <form aria-label="Administrative action" onSubmit={event => void execute(event)}>
           <label htmlFor={`${id}-action`}>Support action</label><select id={`${id}-action`} value={action} disabled={!canAct || formLocked}
             onChange={event => setAction(event.target.value as AdministrativeAction)}>
             <option value="PasswordResetEmail">Send password-reset email</option>
-            <option value="MfaRecoveryEmail" disabled={!selected.mfaEnabled || !selected.emailConfirmed}>Send MFA-recovery email</option>
+            <option value="MfaRecoveryEmail" disabled={selected.canSendMfaRecoveryEmail !== true}>Send MFA-recovery email</option>
             <option value="RevokeSessions">Revoke sessions</option></select>
           <p className="field-help">{action === 'MfaRecoveryEmail' ? 'Requires an enrolled email method. The user confirms the email link and current password. Old recovery codes and sessions are replaced; other methods stay enrolled. This cannot recover lost authenticator/passkey-only access.' :
             action === 'PasswordResetEmail' ? 'The user chooses their password using the existing reset flow. This does not disable MFA or change their email.' : 'Invalidate all sign-in sessions. No budgets, transactions, or MFA settings are deleted.'}</p>
@@ -173,9 +179,10 @@ function AdministrationContent() {
           <label htmlFor={`${id}-password`}>Your current password</label>
           <input id={`${id}-password`} type="password" autoComplete="current-password" required maxLength={128} disabled={!canAct || formLocked}
             value={password} onChange={event => setPassword(event.target.value)} />
-          {challenge && proof ? <VerificationCodeFields challenge={challenge} proof={proof} onChange={setProof} disabled={busy} canRestartExpired
-            onResend={() => void request(Date.now() < Date.parse(challenge.challengeExpiresAtUtc))} /> :
-            <button type="button" className="secondary-button" disabled={!canAct || !password || reason.trim().length < 5 || (action !== 'RevokeSessions' && !selected.emailConfirmed)} onClick={() => void request()}>Request admin MFA code</button>}
+          {challenge && proof ? <AdministrativeVerificationFields challenge={challenge} proof={proof} onChange={setProof} disabled={busy}
+            onMethodChange={method => void request(false, method)}
+            onResend={() => void request((challenge.method ?? 'Email') === 'Email' && Date.now() < Date.parse(challenge.challengeExpiresAtUtc))} /> :
+            <button type="button" className="secondary-button" disabled={!canAct || !password || reason.trim().length < 5 || (action !== 'RevokeSessions' && !selected.emailConfirmed)} onClick={() => void request()}>Start admin verification</button>}
           <div className="household-settings-actions">
             <button type="submit" className="primary-button" disabled={!canAct || !proof?.code}>{labels[action]}</button>
             <button type="button" className="text-button" disabled={busy} onClick={() => { if (confirmDiscard()) { reset(); setErrors([]) } }}>Clear action form</button>

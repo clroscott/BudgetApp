@@ -72,6 +72,29 @@ operator. Neither role grants financial-data visibility outside normal household
 
 ## Supported tasks
 
+- **MFA support:** `/admin/mfa` shows installation-wide MFA on/off counts and
+  administrator MFA enrollment counts, calculated in SQL rather than from a capped
+  directory. A name/email filter and 20-account pages reuse the user directory.
+  Select an account (or open its direct link) for enrolled method types, preferred
+  method, passkey count, current trusted-browser count and whether recovery codes
+  exist. These are status indicators, not a guarantee that the user can access a
+  factor. No codes, secrets, credential IDs, device names or personal security history
+  are returned. Corrupt method settings are explicitly unavailable, never treated
+  as a legacy email enrollment. Counts can change between refreshes.
+  The page is read-only: support links select an action but never start it. A user
+  with an enrolled email method can use the existing email recovery process; an
+  authenticator/passkey-only account cannot. Administrator accounts remain protected
+  from support mutations. No forced enrollment, factor deletion or global MFA
+  policy has been added. Session revocation also invalidates prior browser trust.
+- **Operator verification:** both Account support and Administrators let operators
+  choose one of their own enrolled methods for a purpose-bound administrative
+  approval. Authenticator/passkey verification does not send an email. Changing
+  method clears the old proof; it does not execute the action. Expired non-email
+  verification can be explicitly restarted with the same method. Password, reason,
+  account/version binding, confirmation, last-owner protection and the durable
+  operation ledger still apply. A successful passkey check only prepares the form;
+  the operator must still explicitly confirm the administrative action.
+
 - **Users:** `/admin/users` automatically lists existing accounts, 20 per page,
   ordered by email with a stable account-ID tie-breaker. Optional name/email filtering
   does not need three characters; clear it to browse all users again. Rows show name,
@@ -151,3 +174,24 @@ suspension and global authentication-method policy are also separate work.
 
 Design references: [ASP.NET authorization policies](https://learn.microsoft.com/en-us/aspnet/core/security/authorization/policies?view=aspnetcore-10.0),
 [OWASP MFA recovery](https://cheatsheetseries.owasp.org/cheatsheets/Multifactor_Authentication_Cheat_Sheet.html#resetting-mfa).
+
+The MFA-support extension adds no database migration beyond the additional-MFA
+passkey migration documented in [additional-mfa-plan.md](additional-mfa-plan.md).
+No Development/Production database migration, real support action or email was
+performed while building these pages. Manual device/accessibility and SQL Server
+concurrency checks remain part of the regression plan.
+
+### MFA-support verification (2026-10-17)
+
+- Full backend: 747 passed; full frontend: 927 passed.
+- `npm run build` and `npm run lint` pass (existing lint warnings remain).
+- `tools/LayoutQa/verify-admin-mfa.mjs`: 12 intercepted browser cases across
+  1440/390/320 px. Includes persistent read failure/retry, enrollment-status
+  views, active-tab visibility, no horizontal page overflow, explicit
+  authenticator approval and native virtual-WebAuthn admin approval. No automatic
+  action submission after device verification.
+- Integration coverage exercises actual WebAuthn signatures, authenticator proofs,
+  action binding/replay rejection, exact counts beyond the first directory page,
+  email-only recovery eligibility, corrupt settings, trust invalidation and access
+  revocation. Real-device, accessibility and SQL Server race cases above remain
+  manual; automated browser results do not substitute for those checks.

@@ -2423,3 +2423,40 @@ secrets. These human/device cases remain unchecked until actually performed.
   across processes and race method removal, disable/owner changes and trust revoke.
   Consumption must be at most once, attempt counts must not reset, the last factor/
   eligible owner must remain protected, and no database lock spans email delivery.
+# Additional MFA: application-administrator support
+
+Use disposable Development accounts and intercepted/file email. Do not disable
+your sole real installation owner's MFA, revoke real users' sessions, or send real
+recovery messages for this test. The additional-MFA migration must already be
+applied to the disposable test database.
+
+- [ ] As a support administrator and as an installation owner signed in with MFA,
+  open Application administration → MFA support. Confirm installation-wide counts
+  against more than 20 synthetic users; list paging/filtering must not cap counts.
+- [ ] Open an account link outside the current list page. Compare email-only,
+  authenticator-only, mixed-method and MFA-off accounts. Preferred method, passkey
+  count, current trusted-browser count and recovery availability match Account
+  settings. No secrets, QR keys, credential/device names or private personal
+  security events appear. Refresh after expiry or a method/security-stamp change.
+- [ ] Email recovery is offered only for a verified non-admin account with enrolled
+  email MFA. A support link only selects the action; nothing is emailed or changed
+  until password, fresh MFA, reason and explicit confirmation are completed. Other
+  factors remain enrolled after recipient recovery. Admin accounts are protected.
+- [ ] On Account support and Administrators, select each enrolled operator method.
+  Switching clears old proof; authenticator/passkey does not send email. Completing
+  a device prompt never executes the action automatically. Try cancel, timeout,
+  expired challenge, wrong code, recovery code, action/version change and replay.
+- [ ] Revoke a disposable account's sessions: its trusted-browser count becomes
+  zero and old trusted sessions stop working; methods remain enrolled. Verify the
+  private administrative audit and notification outcome, not household activity.
+- [ ] Test failed reads, failed refresh, lost write response and access revocation.
+  Unavailable data is not displayed as MFA off; stale details have no action links.
+  Rapid account/filter/page switches cannot publish another account's late result.
+  A lost write offers recorded-result lookup and never automatically retries.
+- [ ] Ordinary/household-admin, anonymous and password-only operator sessions cannot
+  access either MFA admin endpoint or page data. Removing an operator grant hides
+  retained data on the next denied read. Test same-browser account changes.
+- [ ] At 320/390 px, 200% zoom, keyboard-only and screen-reader use, verify labels,
+  loading/errors, focus, method selection, confirmation and navigation without
+  clipped text, horizontal page overflow or hidden actions. Use a real disposable
+  authenticator/passkey in addition to the automated virtual-device coverage.

@@ -2,8 +2,9 @@ import { useEffect, useRef } from 'react'
 import { sectionPages } from '../routing/navigationGroups'
 import { AppLink } from '../routing/AppLink'
 
-export function SectionNavigation({ section, currentPath, label }: {
+export function SectionNavigation({ section, currentPath, label, items }: {
   section: string, currentPath: string, label: string,
+  items?: Array<{ id: string; path: string; label: string }>,
 }) {
   const navRef = useRef<HTMLElement>(null)
   useEffect(() => {
@@ -25,7 +26,7 @@ export function SectionNavigation({ section, currentPath, label }: {
     return () => { observer?.disconnect(); window.removeEventListener('resize', revealActive) }
   }, [currentPath])
   return <nav ref={navRef} className="budgeting-section-nav section-navigation" aria-label={label}>
-    {sectionPages(section).map(page => <AppLink key={page.id} to={page.path}
+    {(items ?? sectionPages(section)).map(page => <AppLink key={page.id} to={page.path}
       aria-current={page.path === currentPath ? 'page' : undefined}
       className={page.path === currentPath ? 'active' : undefined}>{page.label}</AppLink>)}
   </nav>

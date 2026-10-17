@@ -41,7 +41,50 @@ public sealed class ApplicationAdministrationService(BudgetAppDbContext db, User
     public async Task<AdministrativeAccount> GetAccountAsync(Guid id, CancellationToken ct)
     {
         var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct) ?? throw new AdministrationException(404, "Account not found.");
-        return Account(user, await db.ApplicationAdministratorGrants.AsNoTracking().SingleOrDefaultAsync(x => x.UserId == id, ct));
+        var account = Account(user, await db.ApplicationAdministratorGrants.AsNoTracking().SingleOrDefaultAsync(x => x.UserId == id, ct));
+        var canRecover = false;
+        if (!account.IsApplicationAdministrator && user.EmailConfirmed && user.TwoFactorEnabled)
+        {
+            try { canRecover = await verification.EmailMethodEnabledAsync(user, ct); }
+            catch (VerificationException) { /* Unreadable settings never permit email recovery. */ }
+        }
+        return account with { CanSendMfaRecoveryEmail = canRecover };
+    }
+    public async Task<AdministrativeMfaSummary> MfaSummaryAsync(CancellationToken ct)
+    {
+        // SQL aggregates only: never scan every account's MFA token/credential payload.
+        var summary = await db.Users.GroupBy(_ => 1).Select(group => new {
+            Total = group.Count(), Enabled = group.Count(user => user.TwoFactorEnabled)
+        }).SingleOrDefaultAsync(ct);
+        var administrators = await db.ApplicationAdministratorGrants.Join(db.Users, grant => grant.UserId, user => user.Id, (_, user) => user)
+            .GroupBy(_ => 1).Select(group => new { Total = group.Count(), Enabled = group.Count(user => user.TwoFactorEnabled) }).SingleOrDefaultAsync(ct);
+        return new(summary?.Total ?? 0, summary?.Enabled ?? 0, administrators?.Total ?? 0, administrators?.Enabled ?? 0);
+    }
+    public async Task<AdministrativeMfaAccount> MfaAccountAsync(Guid id, CancellationToken ct)
+    {
+        // A consistent, bounded snapshot of one account. No secrets, credential IDs,
+        // device names or the user's private security-event history leave this service.
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        var user = await LockUserAsync(id, ct) ?? throw new AdministrationException(404, "Account not found.");
+        var account = Account(user, await db.ApplicationAdministratorGrants.AsNoTracking().SingleOrDefaultAsync(x => x.UserId == id, ct));
+        AdministrativeMfaAccount result;
+        try
+        {
+            var status = await verification.StatusAsync(user, ct);
+            var passkeyCount = await db.Set<IdentityUserPasskey<Guid>>().CountAsync(key => key.UserId == id, ct);
+            var browserCount = (await verification.BrowserListAsync(user, ct)).Length;
+            result = new(account, true, user.TwoFactorEnabled ? status.Methods ?? [] : [],
+                user.TwoFactorEnabled ? status.PreferredMethod : null, passkeyCount, browserCount,
+                user.TwoFactorEnabled && status.RecoveryCodesRemaining > 0,
+                !account.IsApplicationAdministrator && user.EmailConfirmed && user.TwoFactorEnabled && status.EmailEnabled);
+        }
+        catch (VerificationException)
+        {
+            // Corrupt newer settings must not be reported as email-only or recoverable.
+            result = new(account, false, [], null, 0, 0, false, false);
+        }
+        await tx.CommitAsync(ct);
+        return result;
     }
     public async Task<(IReadOnlyList<AdministrativeAccount> Items, int TotalCount)> UsersAsync(string? search, int page, CancellationToken ct)
     {
@@ -90,7 +133,7 @@ public sealed class ApplicationAdministrationService(BudgetAppDbContext db, User
         await RequireTargetAsync(actor.Id, target, request, ct);
         if (await db.AdministrativeAuditEvents.AnyAsync(x => x.Id == request.OperationId, ct))
             throw new AdministrationException(409, "This operation has already been attempted. Check its result before starting another action.");
-        return await verification.BeginAsync(actor.Id, VerificationPurpose.Administration, actor.SecurityStamp!, ct, Context(request));
+        return await verification.BeginAsync(actor.Id, VerificationPurpose.Administration, actor.SecurityStamp!, ct, Context(request), request.VerificationMethod);
     }
     public async Task<VerificationChallenge> ResendAsync(Guid actorId, AdministrativeActionRequest request, Guid challengeId, CancellationToken ct)
     {
@@ -276,6 +319,7 @@ public sealed class ApplicationAdministrationService(BudgetAppDbContext db, User
     {
         if (request.OperationId == Guid.Empty || request.TargetUserId == Guid.Empty ||
             request.Action is not (PasswordReset or MfaRecovery or RevokeSessions or GrantOwner or GrantSupport or RemoveAdministrator) ||
+            request.VerificationMethod is not (null or "Email" or "Authenticator" or "Passkey") ||
             request.Reason.Trim().Length is < 5 or > 500) throw new AdministrationException(400, "Choose a supported action and give a reason (5–500 characters).");
     }
     private static string Context(AdministrativeActionRequest r) => Hash(JsonSerializer.Serialize(new { r.OperationId, r.TargetUserId, r.Action, Reason = r.Reason.Trim(), r.Version, r.GrantVersion }));

@@ -8,6 +8,9 @@ import { useRouter } from '../routing/useRouter'
 import { ApiError } from '../api/apiClient'
 import * as api from '../administration/administrationApi'
 import { ApplicationAdministrationPage } from './ApplicationAdministrationPage'
+import { verifyPasskey } from '../auth/passkeys'
+
+vi.mock('../auth/passkeys', () => ({ verifyPasskey: vi.fn() }))
 
 vi.mock('../administration/administrationApi', () => ({ searchAdministrativeAccounts: vi.fn(), getAdministrativeAccount: vi.fn(),
   getAdministrativeAudit: vi.fn(), prepareAdministrativeAction: vi.fn(), resendAdministrativeCode: vi.fn(),
@@ -46,10 +49,43 @@ async function prepared() {
   await selected()
   fireEvent.change(screen.getByLabelText('Reason / support reference'), { target: { value: 'User requested support.' } })
   fireEvent.change(screen.getByLabelText('Your current password'), { target: { value: 'operator current password' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Request admin MFA code' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Start admin verification' }))
   fireEvent.change(await screen.findByLabelText('Email verification code'), { target: { value: '001234' } })
 }
 describe('application administration', () => {
+  it('opens an explicitly selected recovery action but never starts it from a link', async () => {
+    vi.mocked(api.getAdministrativeAccount).mockResolvedValue({ ...account, canSendMfaRecoveryEmail: true })
+    show({ url: '/admin?account=target-id&action=MfaRecoveryEmail' })
+    await waitFor(() => expect((screen.getByLabelText('Support action') as HTMLSelectElement).value).toBe('MfaRecoveryEmail'))
+    expect(api.prepareAdministrativeAction).not.toHaveBeenCalled(); expect(api.completeAdministrativeAction).not.toHaveBeenCalled()
+  })
+  it('disables email recovery when no enrolled email method was confirmed by the server', async () => {
+    show({ url: '/admin?account=target-id&action=MfaRecoveryEmail' })
+    const select = await screen.findByLabelText('Support action') as HTMLSelectElement
+    expect(select.value).toBe('PasswordResetEmail')
+    expect((within(select).getByRole('option', { name: 'Send MFA-recovery email' }) as HTMLOptionElement).disabled).toBe(true)
+  })
+  it('switches admin verification methods without completing or rebinding the support operation', async () => {
+    const methods = ['Email', 'Authenticator', 'Passkey'] as const
+    vi.mocked(api.prepareAdministrativeAction).mockResolvedValueOnce({ ...challenge, methods: [...methods], method: 'Email', purpose: 'Administration' })
+      .mockResolvedValueOnce({ ...challenge, challengeId: 'authenticator-proof', methods: [...methods], method: 'Authenticator', purpose: 'Administration' })
+      .mockResolvedValueOnce({ ...challenge, challengeId: 'passkey-proof', methods: [...methods], method: 'Passkey', purpose: 'Administration' })
+    vi.mocked(verifyPasskey).mockResolvedValue('synthetic-signed-proof')
+    show(); await prepared()
+    const initial = vi.mocked(api.prepareAdministrativeAction).mock.calls[0][0]
+    fireEvent.change(screen.getByLabelText('Your verification method'), { target: { value: 'Authenticator' } })
+    expect((await screen.findByLabelText('Authenticator code') as HTMLInputElement).value).toBe('')
+    expect(api.prepareAdministrativeAction).toHaveBeenLastCalledWith({ ...initial, verificationMethod: 'Authenticator' })
+    expect(api.resendAdministrativeCode).not.toHaveBeenCalled(); expect(api.completeAdministrativeAction).not.toHaveBeenCalled()
+    fireEvent.change(screen.getByLabelText('Your verification method'), { target: { value: 'Passkey' } })
+    fireEvent.click(await screen.findByRole('button', { name: 'Use passkey or security key' }))
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Send password-reset email' }) as HTMLButtonElement).disabled).toBe(false))
+    expect(api.completeAdministrativeAction).not.toHaveBeenCalled()
+    vi.mocked(window.confirm).mockReturnValue(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Send password-reset email' }))
+    await waitFor(() => expect(api.completeAdministrativeAction).toHaveBeenCalledWith({ ...initial, verificationMethod: 'Passkey' },
+      { challengeId: 'passkey-proof', code: 'passkey', useRecoveryCode: false, credentialJson: 'synthetic-signed-proof' }))
+  })
   it('opens a user-directory account link with fresh details and no search or support write', async () => {
     show({ url: '/admin?account=target-id' })
     await screen.findByLabelText('Support action')
@@ -121,7 +157,7 @@ describe('application administration', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Send password-reset email' }))
     await screen.findByText('Response lost')
     expect((screen.getByLabelText('Your current password') as HTMLInputElement).value).toBe('')
-    expect((screen.getByRole('button', { name: 'Request admin MFA code' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByRole('button', { name: 'Start admin verification' }) as HTMLButtonElement).disabled).toBe(true)
     fireEvent.click(screen.getByRole('button', { name: 'Check recorded result' }))
     await screen.findByText('Recorded email result.')
     expect(api.completeAdministrativeAction).toHaveBeenCalledOnce(); expect(api.getAdministrativeResult).toHaveBeenCalledOnce()
@@ -137,7 +173,7 @@ describe('application administration', () => {
     expect((screen.getByLabelText('Your current password') as HTMLInputElement).value).toBe('')
     expect(screen.queryByLabelText('Email verification code')).toBeNull()
     fireEvent.change(screen.getByLabelText('Your current password'), { target: { value: 'operator current password' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Request admin MFA code' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Start admin verification' }))
     await waitFor(() => expect(api.prepareAdministrativeAction).toHaveBeenCalledTimes(2))
     expect(api.completeAdministrativeAction).toHaveBeenCalledOnce()
     expect(api.getAdministrativeResult).not.toHaveBeenCalled()
