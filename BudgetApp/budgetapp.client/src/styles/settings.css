@@ -586,3 +586,9 @@
     justify-content: flex-start;
   }
 }
+.mfa-method-manager { margin-top: 1rem; }
+.mfa-method-manager > div { margin-top: 1rem; }
+.mfa-method-list { padding-left: 1.25rem; }
+.mfa-method-list li { margin-bottom: 0.75rem; }
+.mfa-enrollment-qr { display: block; max-width: 100%; height: auto; margin-block: 1rem; background: white; }
+.mfa-manual-key { display: block; overflow-wrap: anywhere; padding-block: 0.75rem; user-select: all; }

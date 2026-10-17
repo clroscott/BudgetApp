@@ -78,7 +78,7 @@ describe('application administration', () => {
   it('starts with explicit search, shows only account metadata, and needs fresh authorization before action', async () => {
     show(); await selected()
     expect(api.searchAdministrativeAccounts).toHaveBeenCalledExactlyOnceWith('target')
-    expect(screen.getByText('On (email)')).toBeTruthy()
+    expect(screen.getByText('On', { exact: true })).toBeTruthy()
     expect((screen.getByRole('button', { name: 'Send password-reset email' }) as HTMLButtonElement).disabled).toBe(true)
     expect(api.prepareAdministrativeAction).not.toHaveBeenCalled()
     expect(api.completeAdministrativeAction).not.toHaveBeenCalled()

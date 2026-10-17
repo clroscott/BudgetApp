@@ -101,6 +101,7 @@ public static class DependencyInjection
         services.AddScoped<IPasswordRecoveryService, PasswordRecoveryService>();
         services.AddScoped<IEmailOwnershipService, EmailOwnershipService>();
         services.AddScoped<LoginVerificationService>();
+        services.AddHttpContextAccessor();
         services.AddScoped<ApplicationAdministratorAccess>();
         services.AddScoped<ApplicationAdministrationService>();
         services.AddScoped<ApplicationOwnerBootstrapService>();
@@ -115,6 +116,7 @@ public static class DependencyInjection
             .AddIdentityCore<ApplicationUser>(options =>
             {
                 options.User.RequireUniqueEmail = true;
+                options.Stores.SchemaVersion = IdentitySchemaVersions.Version3;
                 options.SignIn.RequireConfirmedAccount = false;
 
                 options.Password.RequiredLength = 12;

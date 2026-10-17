@@ -256,7 +256,7 @@ export function AccountSettingsPage() {
           </div>
         </form>
       </div>}
-      {loadState.hasData && saved && <LoginVerificationSettings confirmed={saved.user.emailConfirmed}
+      {loadState.hasData && saved && <LoginVerificationSettings key={saved.user.id} confirmed={saved.user.emailConfirmed}
         status={saved.verification ?? { emailEnabled: saved.user.loginVerificationEnabled, recoveryCodesRemaining: 0 }}
         disabled={!loadState.isFresh || action !== null || requiresReload} onBusy={setVerificationBusy} onSaved={async result => {
           updateUser(result.user)

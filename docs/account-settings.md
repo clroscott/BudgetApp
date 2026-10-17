@@ -8,7 +8,9 @@ This account-maintenance exception does not unlock financial/household APIs.
 The three independent sections manage display name, email/verification, and
 password. Display names are visible to household members; account security
 changes and pending email details are never written to shared household activity.
-MFA, account deletion, and submitted-email-request cancellation are not added here.
+MFA is documented in [account verification](email-login-verification.md) and
+[additional methods](additional-mfa-plan.md). Account deletion and submitted-email-
+request cancellation are not added here.
 
 ## Backend and privacy
 

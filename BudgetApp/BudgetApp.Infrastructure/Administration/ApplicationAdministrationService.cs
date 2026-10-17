@@ -268,6 +268,8 @@ public sealed class ApplicationAdministrationService(BudgetAppDbContext db, User
         if (target.ConcurrencyStamp != request.Version) throw new AdministrationException(409, "The account changed. Refresh its status and review the action again.");
         if (request.Action is PasswordReset or MfaRecovery && !target.EmailConfirmed) throw new AdministrationException(400, "The account must have a verified email for this recovery action.");
         if (request.Action == MfaRecovery && !target.TwoFactorEnabled) throw new AdministrationException(400, "MFA is not enabled on this account.");
+        if (request.Action == MfaRecovery && !await verification.EmailMethodEnabledAsync(target, ct))
+            throw new AdministrationException(400, "This recovery action requires an enrolled email method. It cannot reset authenticator apps or passkeys.");
         return target;
     }
     private static void Validate(AdministrativeActionRequest request)

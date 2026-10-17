@@ -82,7 +82,7 @@ operator. Neither role grants financial-data visibility outside normal household
   Loading, zero matches, failure and retained stale data stay distinct. Revoked access
   hides retained users; retries and pagination perform only GET requests.
 - Search account email/display name (at least three characters, at most 25 results),
-  then load fresh status: confirmed email, email MFA on/off, lockout, account UUID.
+  then load fresh status: confirmed email, MFA on/off, lockout, account UUID.
   No password hash, stamp, OTP, recovery code, household list, budget or transaction
   is returned. Normal household visibility remains unchanged.
 - **Send password-reset email:** reuse the existing expiring, single-use password
@@ -93,8 +93,9 @@ operator. Neither role grants financial-data visibility outside normal household
   The recipient must explicitly provide the link and their current password. Only
   then are old recovery codes and sessions invalidated and ten new codes shown once.
   **Email MFA stays ON**; recovery does not sign the user in. A fresh MFA sign-in is
-  required. This resets the current email-MFA/recovery-code state, not a future
-  authenticator-app/phone enrollment that has not been implemented.
+  required. This resets only an enrolled email method's recovery-code state. It
+  never removes an authenticator or passkey, and is rejected for accounts that
+  removed their email method. It is not recovery for lost non-email factors.
 - **Revoke sessions:** rotate the security stamp. Do not delete or edit financial
   data, change email, turn off MFA, or unlock sign-in. Attempt a private notification.
 - **Administrative audit:** paginated private history of execution attempts,

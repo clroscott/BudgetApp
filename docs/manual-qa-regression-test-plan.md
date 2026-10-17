@@ -2368,3 +2368,58 @@ Use this template for a new manual case:
   focus return, phone/desktop scrolling, keyboard, actual 200% zoom and screen
   reader. Each chapter starts at the top of its coach; primary endings remain
   reachable without clipping. Retest the original import and Quick monthly guides.
+
+# Additional MFA: authenticator apps, passkeys and trusted browsers (#136/#194)
+
+Use disposable Development accounts and test mail delivery. Apply the passkey-only
+migration to Development first; never test lockouts/recovery using real account
+secrets. These human/device cases remain unchecked until actually performed.
+
+- [ ] Confirm an existing email-only enrollment still signs in and changes settings
+  as before, and unenrolled accounts stay unenrolled. Open the methods panel on
+  demand; failed reads are not an empty method list and block its writes.
+- [ ] Set up an authenticator with QR and manual entry on actual phone apps. Showing
+  or scanning the key must not enroll it; explicitly confirm the current code.
+  Try wrong/expired/reused codes and ten-minute expiry. Wait for the next code
+  after enrollment. Observe the once-only recovery codes and navigation warning.
+- [ ] Add another method with current password and fresh purpose-bound verification.
+  Prefer/switch Email, Authenticator and Passkey without automatic resends or reset
+  attempt budgets. Try recovery-code fallback, old/reused codes and lost key-ring
+  decryption. No weaker method may be silently restored or automatically enabled.
+- [ ] Remove one of several factors, cancel removal, and attempt final-factor
+  removal. Only explicit whole-MFA disable can remove the last factor, and it must
+  preserve the last-eligible-installation-owner rule. Replace recovery codes and
+  change password/email using each applicable method; stale proofs must fail.
+- [ ] Enroll and name a real Windows Hello/phone passkey and a supported security
+  key with user verification. Test browser cancellation/timeout, unsupported
+  browser, maximum ten keys, rename/removal, session-bound enrollment and replay.
+  Login remains password first, then the selected passkey, not passwordless.
+- [ ] Verify the intended HTTPS origin/RP on the eventual host. Credentials from
+  localhost/another domain must not authenticate there. Wrong origin, wrong
+  account, wrong ceremony, old assertion, missing device verification, stale stamp
+  and cloned/reused nonzero signature counters must fail closed.
+- [ ] Explicitly trust a private browser at successful MFA login; leave unchecked
+  by default. On the next login it still requires password but may skip the factor.
+  A different browser is not trusted. Verify 30-day expiry, individual/all revoke,
+  eviction after ten live trust records, stamp/password/security changes and
+  immediate rejection of revoked trusted sessions. Fresh-MFA sessions are separate.
+- [ ] A trusted session cannot change factors, replace codes, change password/email
+  or execute privileged administration without fresh action-bound proof. An operator
+  email recovery request must reject an account without an enrolled email method;
+  it never removes an authenticator/passkey or bypasses lost-factor recovery policy.
+- [ ] Simulate a lost success reply for enrollment, removal, preference, trust and
+  recovery-code replacement. No automatic repeat. Explicitly read saved state or
+  sign in again after stamp invalidation, then inspect actual methods. Once-only
+  codes cannot be retrieved. Leaving/changing identity clears UI secrets and late
+  responses cannot publish into another account; dirty navigation stays protected.
+- [ ] Security notifications go only to the affected account and delivery failure
+  does not undo an authorized change. Private history is bounded to 50/90 days,
+  contains controlled actions/timestamps, and is absent from household activity.
+  Inspect logs/browser storage for absence of keys, codes, passwords/assertions.
+- [ ] Check desktop, 390/320px phones, keyboard, actual 200% zoom and screen reader.
+  Test native credential UI, paste/autofill single-flight login, explicit settings
+  submission, expired-session restart, error focus and recovery/code display.
+- [ ] On an isolated SQL Server copy, race the same OTP/recovery/passkey proof
+  across processes and race method removal, disable/owner changes and trust revoke.
+  Consumption must be at most once, attempt counts must not reset, the last factor/
+  eligible owner must remain protected, and no database lock spans email delivery.

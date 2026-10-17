@@ -106,6 +106,13 @@ public sealed class AuthController(
 
         if (user.TwoFactorEnabled)
         {
+            var browserId = await verification.CheckTrustedBrowserAsync(user.Id, Request.Cookies[TrustedBrowserCookie.Name], cancellationToken);
+            if (browserId is not null)
+            {
+                await signInManager.SignInWithClaimsAsync(user, request.RememberMe,
+                    [new("amr", "mfa"), new("mfa_trusted_browser", browserId.Value.ToString())]);
+                return Ok(await UserResponse(user));
+            }
             try
             {
                 var challenge = await verification.BeginAsync(user.Id, VerificationPurpose.Login, user.SecurityStamp!, cancellationToken);

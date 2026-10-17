@@ -156,7 +156,7 @@ function AdministrationContent() {
           onReload={() => selected ? void choose(selected) : void accountRun(() => getAdministrativeAccount(requestedAccountId!), setSelected)} disabled={busy} />
         {selected && accountLoad.hasData && <><h3>{selected.displayName}</h3><p>{selected.email}</p>
         <dl className="admin-account-status"><dt>Email ownership</dt><dd>{selected.emailConfirmed ? 'Verified' : 'Not verified'}</dd>
-          <dt>MFA</dt><dd>{selected.mfaEnabled ? 'On (email)' : 'Off'}</dd>
+          <dt>MFA</dt><dd>{selected.mfaEnabled ? 'On' : 'Off'}</dd>
           <dt>Sign-in lockout</dt><dd>{selected.lockedUntilUtc ? `Until ${new Date(selected.lockedUntilUtc).toLocaleString()}` : 'Not locked'}</dd>
           <dt>Account ID</dt><dd><code>{selected.id}</code></dd></dl>
         {selected.isApplicationAdministrator ? <p className="notice-card">Application-administrator accounts cannot be changed with these support tools.</p> : <form aria-label="Administrative action" onSubmit={event => void execute(event)}>
@@ -165,7 +165,7 @@ function AdministrationContent() {
             <option value="PasswordResetEmail">Send password-reset email</option>
             <option value="MfaRecoveryEmail" disabled={!selected.mfaEnabled || !selected.emailConfirmed}>Send MFA-recovery email</option>
             <option value="RevokeSessions">Revoke sessions</option></select>
-          <p className="field-help">{action === 'MfaRecoveryEmail' ? 'The user must confirm the email link and their current password. Old codes and sessions are replaced only then; email MFA remains on. Lost-email recovery is not supported.' :
+          <p className="field-help">{action === 'MfaRecoveryEmail' ? 'Requires an enrolled email method. The user confirms the email link and current password. Old recovery codes and sessions are replaced; other methods stay enrolled. This cannot recover lost authenticator/passkey-only access.' :
             action === 'PasswordResetEmail' ? 'The user chooses their password using the existing reset flow. This does not disable MFA or change their email.' : 'Invalidate all sign-in sessions. No budgets, transactions, or MFA settings are deleted.'}</p>
           <label htmlFor={`${id}-reason`}>Reason / support reference</label>
           <textarea id={`${id}-reason`} minLength={5} maxLength={500} required value={reason} disabled={!canAct || formLocked} onChange={event => setReason(event.target.value)} />

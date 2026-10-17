@@ -3,16 +3,19 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuthContext } from '../auth/authContext'
 import { authFixture } from '../test/fixtures'
-import { completeLogin, getPendingLogin, cancelPendingLogin, resendLoginCode, requestSecurityCode, manageVerification,
+import { completeLogin, getPendingLogin, cancelPendingLogin, resendLoginCode, switchLoginMethod, requestSecurityCode, manageVerification,
   type VerificationChallenge, type VerificationStatus } from '../auth/loginVerificationApi'
 import { RouterProvider } from '../routing/RouterProvider'
 import { useRouter } from '../routing/useRouter'
 import { AppLink } from '../routing/AppLink'
 import { LoginVerificationSettings } from '../components/LoginVerificationSettings'
 import { LoginPage } from './LoginPage'
+import { verifyPasskey } from '../auth/passkeys'
+
+vi.mock('../auth/passkeys', async original => ({ ...await original<typeof import('../auth/passkeys')>(), verifyPasskey: vi.fn() }))
 
 vi.mock('../auth/loginVerificationApi', async original => ({ ...await original<typeof import('../auth/loginVerificationApi')>(),
-  completeLogin: vi.fn(), getPendingLogin: vi.fn(), cancelPendingLogin: vi.fn(), resendLoginCode: vi.fn(),
+  completeLogin: vi.fn(), getPendingLogin: vi.fn(), cancelPendingLogin: vi.fn(), resendLoginCode: vi.fn(), switchLoginMethod: vi.fn(),
   requestSecurityCode: vi.fn(), resendSecurityCode: vi.fn(), manageVerification: vi.fn(),
 }))
 function challenge(changes: Partial<VerificationChallenge> = {}): VerificationChallenge {
@@ -46,6 +49,32 @@ async function passwordStep(auth: ReturnType<typeof authFixture>, pending = chal
   await screen.findByRole('heading', { name: 'Multi-factor authentication' })
 }
 describe('email login verification', () => {
+  it('uses the selected authenticator challenge without sending or resending email', async () => {
+    const { auth } = showLogin()
+    vi.mocked(switchLoginMethod).mockResolvedValue(challenge({ challengeId: 'authenticator-b', method: 'Authenticator', methods: ['Email', 'Authenticator'] }))
+    await passwordStep(auth, challenge({ method: 'Email', methods: ['Email', 'Authenticator'] }))
+    fireEvent.change(screen.getByLabelText('Verification method'), { target: { value: 'Authenticator' } })
+    const input = await screen.findByLabelText('Authenticator code'); await waitFor(() => expect((input as HTMLInputElement).disabled).toBe(false))
+    fireEvent.change(input, { target: { value: '001234' } }); await screen.findByText('Signed-in destination')
+    expect(switchLoginMethod).toHaveBeenCalledExactlyOnceWith('challenge-a', 'Authenticator')
+    expect(completeLogin).toHaveBeenCalledExactlyOnceWith({ challengeId: 'authenticator-b', code: '001234', useRecoveryCode: false })
+    expect(resendLoginCode).not.toHaveBeenCalled()
+  })
+  it('trusts a browser only when explicitly selected before the same normal verification', async () => {
+    const { auth } = showLogin(); await passwordStep(auth)
+    expect((screen.getByRole('checkbox', { name: 'Trust this browser for 30 days' }) as HTMLInputElement).checked).toBe(false)
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Trust this browser for 30 days' }))
+    fireEvent.change(screen.getByLabelText('Browser name'), { target: { value: 'My laptop' } })
+    fireEvent.change(screen.getByLabelText('Email verification code'), { target: { value: '001234' } }); await screen.findByText('Signed-in destination')
+    expect(completeLogin).toHaveBeenCalledExactlyOnceWith({ challengeId: 'challenge-a', code: '001234', useRecoveryCode: false }, true, 'My laptop')
+  })
+  it('waits for an explicit passkey action and uses the same single-flight sign-in endpoint', async () => {
+    vi.mocked(verifyPasskey).mockResolvedValue('{"signed":"synthetic"}')
+    const { auth } = showLogin(); await passwordStep(auth, challenge({ method: 'Passkey', methods: ['Passkey', 'Authenticator'], purpose: 'Login' }))
+    expect(verifyPasskey).not.toHaveBeenCalled(); expect(screen.queryByText(/Enter or paste your six-digit code to verify automatically/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Use passkey or security key' })); await screen.findByText('Signed-in destination')
+    expect(verifyPasskey).toHaveBeenCalledOnce(); expect(completeLogin).toHaveBeenCalledExactlyOnceWith({ challengeId: 'challenge-a', code: 'passkey', useRecoveryCode: false, credentialJson: '{"signed":"synthetic"}' })
+  })
   it('preserves normal password-only sign-in for an unenrolled account and its destination', async () => {
     const { auth } = showLogin()
     fireEvent.change(await screen.findByLabelText('Email'), { target: { value: 'sample@example.test' } })
@@ -331,7 +360,7 @@ describe('optional verification settings', () => {
   })
   it('warns before disabling the last method and canceled confirmation does not write', async () => {
     showSettings(true); await prepareSecurity('Turn off MFA')
-    expect(screen.getByText(/Email is your only MFA method/)).toBeTruthy()
+    expect(screen.getByText(/Turning MFA off removes all enrolled methods/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Turn off MFA' }))
     expect(window.confirm).toHaveBeenCalledOnce()
     expect(manageVerification).not.toHaveBeenCalled()
