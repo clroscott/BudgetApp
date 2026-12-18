@@ -5,13 +5,17 @@ import { HouseholdContext } from '../households/householdContext'
 import { createImportProfile, getImportProfiles, inspectImportFile, type ImportProfileInspection } from '../imports/importProfileApi'
 import { uploadCsvImport } from '../imports/importApi'
 import { RouterProvider } from '../routing/RouterProvider'
-import { householdsFixture, otherHousehold } from '../test/fixtures'
+import { authFixture, householdsFixture, otherHousehold } from '../test/fixtures'
+import { AuthContext } from '../auth/authContext'
 import { CsvImportPage } from './CsvImportPage'
+import { suggestColumnMapping, type AiMappingSuggestion } from '../ai/aiApi'
+import { ApiError } from '../api/apiClient'
 
 vi.mock('../accounts/accountApi', async original => ({ ...await original<typeof import('../accounts/accountApi')>(), getAccounts: vi.fn() }))
 vi.mock('../imports/importProfileApi', async original => ({ ...await original<typeof import('../imports/importProfileApi')>(),
   getImportProfiles: vi.fn(), inspectImportFile: vi.fn(), createImportProfile: vi.fn() }))
 vi.mock('../imports/importApi', async original => ({ ...await original<typeof import('../imports/importApi')>(), uploadCsvImport: vi.fn() }))
+vi.mock('../ai/aiApi', async original => ({ ...await original<typeof import('../ai/aiApi')>(), suggestColumnMapping: vi.fn() }))
 
 const profile = { id: 'profile-a', name: 'Bank profile', headers: ['When', 'Vendor', 'Value'], dateColumn: 'When', descriptionColumn: 'Vendor', amountColumn: 'Value',
   debitColumn: null, creditColumn: null, categoryColumn: null, subcategoryColumn: null, amountConvention: 'SpendingPositive' as const,
@@ -45,6 +49,106 @@ beforeEach(() => {
   vi.mocked(inspectImportFile).mockResolvedValue(inspection())
   vi.mocked(uploadCsvImport).mockResolvedValue({ importFileId: 'import-a', originalFileName: 'bank.xlsx', accountName: 'Chequing', status: 'ReadyForReview',
     totalRows: 1, validRows: 1, invalidRows: 0, duplicateRows: 0, sourceWorksheetName: 'Chequing' })
+})
+
+describe('AI suggestions within the normal import mapping workflow', () => {
+  const ai: AiMappingSuggestion = { mapping: { dateColumn: 'When', descriptionColumn: 'Vendor', amountColumn: 'Value', debitColumn: null, creditColumn: null },
+    requiresConfirmation: true, isComplete: true, warnings: [] }
+  async function openMapping(name = 'bank.xlsx') {
+    vi.mocked(inspectImportFile).mockResolvedValue({ ...inspection(), headers: profile.headers, suggestedProfile: profile,
+      previewRows: [['01/10/2026', 'Synthetic merchant', '12,34']] })
+    await selectFile(name)
+    fireEvent.click(screen.getByRole('button', { name: name.endsWith('.xlsx') ? 'Preview workbook' : 'Upload for review' }))
+    await screen.findByRole('heading', { name: 'Map these columns once' })
+  }
+  it.each(['bank.csv', 'bank.xlsx'])('keeps %s mapping optional and requires explicit acceptance plus normal profile save/staging', async name => {
+    vi.mocked(suggestColumnMapping).mockResolvedValue(ai)
+    vi.mocked(createImportProfile).mockResolvedValue(profile)
+    render(tree()); await openMapping(name)
+    expect(suggestColumnMapping).not.toHaveBeenCalled()
+    fireEvent.change(screen.getByLabelText('Profile name'), { target: { value: 'My chosen name' } })
+    fireEvent.change(screen.getByLabelText('Date', { exact: true }), { target: { value: '' } })
+    fireEvent.change(screen.getByLabelText('Category', { exact: true }), { target: { value: 'Vendor' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Suggest mapping with AI' }))
+    await screen.findByRole('button', { name: 'Use these mappings' })
+    expect((screen.getByLabelText('Date', { exact: true }) as HTMLSelectElement).value).toBe('')
+    expect(createImportProfile).not.toHaveBeenCalled(); expect(uploadCsvImport).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Use these mappings' }))
+    expect((screen.getByLabelText('Date', { exact: true }) as HTMLSelectElement).value).toBe('When')
+    expect(document.activeElement).toBe(screen.getByLabelText('Date', { exact: true }))
+    expect((screen.getByLabelText('Profile name') as HTMLInputElement).value).toBe('My chosen name')
+    expect((screen.getByLabelText('Category', { exact: true }) as HTMLSelectElement).value).toBe('Vendor')
+    expect((screen.getByLabelText('Text date format') as HTMLSelectElement).value).toBe('dd/MM/yyyy')
+    expect((screen.getByLabelText('Text number format') as HTMLSelectElement).value).toBe('de-DE')
+    expect(createImportProfile).not.toHaveBeenCalled(); expect(uploadCsvImport).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Save profile and upload' }))
+    await screen.findByRole('link', { name: 'Review this import' })
+    expect(createImportProfile).toHaveBeenCalledExactlyOnceWith('household-a', expect.objectContaining({
+      name: 'My chosen name', dateColumn: 'When', descriptionColumn: 'Vendor', amountColumn: 'Value',
+      categoryColumn: 'Vendor', dateFormat: 'dd/MM/yyyy', numberCulture: 'de-DE', amountConvention: 'SpendingPositive', defaultAccountId: 'account-a',
+    }))
+    expect(uploadCsvImport).toHaveBeenCalledTimes(1)
+  })
+  it('retains edits made during inference, and an AI failure does not prevent a manual upload', async () => {
+    let reject!: (error: unknown) => void
+    vi.mocked(suggestColumnMapping).mockReturnValue(new Promise((_yes, no) => { reject = no }))
+    vi.mocked(createImportProfile).mockResolvedValue(profile)
+    render(tree()); await openMapping()
+    fireEvent.click(screen.getByRole('button', { name: 'Suggest mapping with AI' }))
+    fireEvent.change(screen.getByLabelText('Profile name'), { target: { value: 'Manual edits' } })
+    await act(async () => reject(new ApiError('Disabled', 503)))
+    expect(screen.getByText(/Local AI is off/)).toBeTruthy()
+    expect((screen.getByLabelText('Profile name') as HTMLInputElement).value).toBe('Manual edits')
+    fireEvent.click(screen.getByRole('button', { name: 'Save profile and upload' }))
+    await screen.findByRole('link', { name: 'Review this import' })
+    expect(uploadCsvImport).toHaveBeenCalledTimes(1)
+  })
+  it('aborts AI when a different worksheet is inspected and ignores its late reply', async () => {
+    let resolve!: (value: AiMappingSuggestion) => void
+    vi.mocked(suggestColumnMapping).mockReturnValue(new Promise(yes => { resolve = yes }))
+    vi.mocked(window.confirm).mockReturnValue(true)
+    render(tree()); await openMapping()
+    fireEvent.click(screen.getByRole('button', { name: 'Suggest mapping with AI' }))
+    const signal = vi.mocked(suggestColumnMapping).mock.calls[0][3]
+    vi.mocked(inspectImportFile).mockResolvedValueOnce({ ...inspection('2'), headers: profile.headers, suggestedProfile: profile })
+    fireEvent.change(screen.getByLabelText('Worksheet'), { target: { value: '2' } })
+    await waitFor(() => expect(inspectImportFile).toHaveBeenCalledTimes(2))
+    await screen.findByText('Savings', { selector: 'strong' })
+    expect(signal.aborted).toBe(true)
+    await act(async () => resolve(ai))
+    expect(screen.queryByRole('button', { name: 'Use these mappings' })).toBeNull()
+    expect(createImportProfile).not.toHaveBeenCalled(); expect(uploadCsvImport).not.toHaveBeenCalled()
+  })
+  it('drops pending AI work on a household change', async () => {
+    let resolve!: (value: AiMappingSuggestion) => void
+    vi.mocked(suggestColumnMapping).mockReturnValue(new Promise(yes => { resolve = yes }))
+    const view = render(tree()); await openMapping()
+    fireEvent.click(screen.getByRole('button', { name: 'Suggest mapping with AI' }))
+    const signal = vi.mocked(suggestColumnMapping).mock.calls[0][3]
+    view.rerender(tree({ ...householdsFixture(), currentHousehold: otherHousehold }))
+    expect(signal.aborted).toBe(true)
+    await act(async () => resolve(ai))
+    expect(screen.queryByRole('heading', { name: 'Check the suggestion' })).toBeNull()
+    expect(createImportProfile).not.toHaveBeenCalled(); expect(uploadCsvImport).not.toHaveBeenCalled()
+  })
+  it('clears the private file, preview and pending proposal immediately when the signed-in user changes', async () => {
+    let resolve!: (value: AiMappingSuggestion) => void
+    vi.mocked(suggestColumnMapping).mockReturnValue(new Promise(yes => { resolve = yes }))
+    const auth = authFixture()
+    const authenticatedTree = (id: string) => <AuthContext.Provider value={{ ...auth, user: { ...auth.user!, id } }}>{tree()}</AuthContext.Provider>
+    const view = render(authenticatedTree('first-user')); await openMapping()
+    fireEvent.click(screen.getByRole('button', { name: 'Suggest mapping with AI' }))
+    const signal = vi.mocked(suggestColumnMapping).mock.calls[0][3]
+    view.rerender(authenticatedTree('second-user'))
+    expect(signal.aborted).toBe(true)
+    expect(screen.queryByText('Synthetic merchant')).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Map these columns once' })).toBeNull()
+    await act(async () => resolve(ai))
+    const fileInput = await screen.findByLabelText(/^CSV or Excel file/) as HTMLInputElement
+    expect(fileInput.value).toBe('')
+    expect(screen.queryByRole('button', { name: 'Use these mappings' })).toBeNull()
+    expect(uploadCsvImport).not.toHaveBeenCalled()
+  })
 })
 
 describe('Excel worksheet selection and staging', () => {

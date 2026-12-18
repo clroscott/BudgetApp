@@ -4,6 +4,7 @@ import { getErrorMessages } from '../auth/errorMessages'
 import { useUnsavedChangesGuard } from '../routing/useUnsavedChangesGuard'
 import { ErrorSummary } from './ErrorSummary'
 import { SecurityVerificationFields } from './SecurityVerificationFields'
+import { MfaMethodsManager } from './MfaMethodsManager'
 
 type Action = 'Enable' | 'Disable' | 'RecoveryCodes'
 export function RecoveryCodeDisplay({ codes, busy, onAcknowledge }: { codes: string[]; busy: boolean; onAcknowledge: () => void }) {
@@ -11,7 +12,7 @@ export function RecoveryCodeDisplay({ codes, busy, onAcknowledge }: { codes: str
     <h3>Save your recovery codes now</h3>
     <p>These ten codes are shown only once. Copy them to a safe place outside MC Budget. Each works once. Replacing codes invalidates all older ones.</p>
     <ol>{codes.map(code => <li key={code}><code>{code}</code></li>)}</ol>
-    <p>If you lose access to your email and all recovery codes, there is no self-service way to bypass verification.</p>
+    <p>If you lose every enrolled method and all recovery codes, there is no self-service way to bypass verification.</p>
     <button type="button" className="primary-button" disabled={busy} onClick={onAcknowledge}>I have saved my recovery codes</button>
   </div>
 }
@@ -24,6 +25,7 @@ export function LoginVerificationSettings({ status, confirmed, disabled, onSaved
   const [password, setPassword] = useState('')
   const [proof, setProof] = useState<VerificationProof>()
   const [busy, setBusy] = useState(false)
+  const [extendedBusy, setExtendedBusy] = useState(false)
   const [errors, setErrors] = useState<string[]>([])
   const [notice, setNotice] = useState('')
   const [codes, setCodes] = useState<string[] | null>(null)
@@ -41,13 +43,13 @@ export function LoginVerificationSettings({ status, confirmed, disabled, onSaved
   const submit = (event: FormEvent) => {
     event.preventDefault()
     if (pending.current || disabled || !action || !proof?.code.trim()) return
-    if (action === 'Disable' && !window.confirm('Turn off MFA? Email is your only MFA method. Future sign-ins will use your password only. Your financial data is kept.')) return
+    if (action === 'Disable' && !window.confirm('Turn off MFA and remove all enrolled methods? Future sign-ins will use your password only. Your financial data is kept.')) return
     pending.current = true; setBusy(true); onBusy(true); setErrors([])
     void manageVerification(action, password, proof).then(async result => {
       if (!active.current) return
       setCodes(result.recoveryCodes)
       setAction(null); setProof(undefined)
-      setNotice(result.verification.emailEnabled ? 'MFA is on.' : 'MFA is off. Future sign-ins use your password only.')
+      setNotice((result.verification.enabled ?? result.verification.emailEnabled) ? 'MFA is on.' : 'MFA is off. Future sign-ins use your password only.')
       await onSaved(result)
       if (active.current) heading.current?.focus()
     }).catch(error => { if (active.current) setErrors(getErrorMessages(error)) })
@@ -58,14 +60,14 @@ export function LoginVerificationSettings({ status, confirmed, disabled, onSaved
   }
   return <section className="account-settings-card" aria-labelledby={`${id}-heading`} aria-busy={busy}>
     <h2 ref={heading} id={`${id}-heading`} tabIndex={-1}>Multi-factor authentication (MFA)</h2>
-    <p>{status.emailEnabled ? 'On — email code or a saved recovery code is required after your password.' : 'Off — your password is the only login step.'}</p>
+    <p>{(status.enabled ?? status.emailEnabled) ? 'On — an enrolled method or a saved recovery code is required after your password, unless you explicitly trust this browser.' : 'Off — your password is the only login step.'}</p>
     <p className="field-help">Optional extra protection for your personal account. It is separate from confirming email ownership and applies across all households.</p>
     <ErrorSummary errors={errors} />
     {notice && <p className="success-summary" role="status">{notice}</p>}
     {busy && <p role="status">Saving security settings…</p>}
     {codes ? <RecoveryCodeDisplay codes={codes} busy={busy} onAcknowledge={() => setCodes(null)} /> : action ? <form onSubmit={submit} aria-label="Manage multi-factor authentication">
       <h3>{action === 'Enable' ? 'Enable email MFA' : action === 'Disable' ? 'Turn off MFA' : 'Replace recovery codes'}</h3>
-      {action === 'Disable' && <p className="notice-card">Email is your only MFA method. Turning it off removes the second login step, not your password or financial data.</p>}
+      {action === 'Disable' && <p className="notice-card">Turning MFA off removes all enrolled methods and the second login step, not your password or financial data.</p>}
       <label htmlFor={`${id}-password`}>Current password for MFA</label>
       <input id={`${id}-password`} type="password" autoComplete="current-password" required maxLength={128} disabled={disabled || busy}
         value={password} onChange={event => setPassword(event.target.value)} />
@@ -79,13 +81,16 @@ export function LoginVerificationSettings({ status, confirmed, disabled, onSaved
         }}>Cancel security action</button>
       </div>
     </form> : <>
-      {status.emailEnabled && <p>Unused recovery codes: {status.recoveryCodesRemaining}. {status.recoveryCodesRemaining === 0 ? 'Replace your codes while you can still receive email.' : 'Keep your codes offline for email outages or lost mailbox access.'}</p>}
+      {(status.enabled ?? status.emailEnabled) && <p>Unused recovery codes: {status.recoveryCodesRemaining}. {status.recoveryCodesRemaining === 0 ? 'Replace your codes while an enrolled method is still available.' : 'Keep your codes offline in case a sign-in method is unavailable.'}</p>}
       {!confirmed ? <p>Confirm your current email address before enabling MFA.</p> : <div className="household-settings-actions">
-        {status.emailEnabled ? <>
-          <button type="button" className="secondary-button" disabled={disabled || busy} onClick={() => choose('RecoveryCodes')}>Replace recovery codes</button>
-          <button type="button" className="text-button danger-text" disabled={disabled || busy} onClick={() => choose('Disable')}>Turn off MFA</button>
-        </> : <button type="button" className="secondary-button" disabled={disabled || busy} onClick={() => choose('Enable')}>Set up MFA</button>}
+        {(status.enabled ?? status.emailEnabled) ? <>
+          <button type="button" className="secondary-button" disabled={disabled || busy || extendedBusy} onClick={() => choose('RecoveryCodes')}>Replace recovery codes</button>
+          <button type="button" className="text-button danger-text" disabled={disabled || busy || extendedBusy} onClick={() => choose('Disable')}>Turn off MFA</button>
+        </> : <button type="button" className="secondary-button" disabled={disabled || busy || extendedBusy} onClick={() => choose('Enable')}>Set up MFA</button>}
       </div>}
+      {confirmed && <MfaMethodsManager status={status} disabled={disabled || busy} onBusy={value => { setExtendedBusy(value); onBusy(value) }} onSaved={async result => {
+        setCodes(result.recoveryCodes); await onSaved(result)
+      }} />}
     </>}
   </section>
 }

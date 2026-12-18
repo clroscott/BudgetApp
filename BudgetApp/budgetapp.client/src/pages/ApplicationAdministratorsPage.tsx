@@ -5,12 +5,12 @@ import { completeAdministrativeAction, getAdministrativeAccount, getAdministrati
   type AdministrativeAccount, type AdministrativeRequest, type AdministratorList, type AdministratorRole } from '../administration/administrationApi'
 import { ApiError } from '../api/apiClient'
 import { getErrorMessages } from '../auth/errorMessages'
-import type { VerificationChallenge, VerificationProof } from '../auth/loginVerificationApi'
+import type { MfaMethod, VerificationChallenge, VerificationProof } from '../auth/loginVerificationApi'
 import { useAuth } from '../auth/useAuth'
 import { ApplicationAdministrationNav } from '../components/ApplicationAdministrationNav'
 import { ErrorSummary } from '../components/ErrorSummary'
 import { PageLoadFeedback } from '../components/PageLoadFeedback'
-import { VerificationCodeFields } from '../components/VerificationCodeFields'
+import { AdministrativeVerificationFields } from '../components/AdministrativeVerificationFields'
 import { AppLink } from '../routing/AppLink'
 import { useUnsavedChangesGuard } from '../routing/useUnsavedChangesGuard'
 import { usePageLoad } from './usePageLoad'
@@ -23,7 +23,7 @@ export function ApplicationAdministratorsPage() {
   if (!user?.isApplicationOwner || !user.loginVerificationEnabled) return <PageFrame>
     <h1>Application administrators</h1><p role="alert">Only installation owners signed in with MFA can manage application-administrator access. Household ownership and support-administrator access do not grant this permission.</p>
     <AppLink to="/settings/account">Account settings</AppLink></PageFrame>
-  return <AdministratorManagement />
+  return <AdministratorManagement key={user.id} />
 }
 function AdministratorManagement() {
   const id = useId()
@@ -74,12 +74,13 @@ function AdministratorManagement() {
   const changed = Boolean(selected && role !== (selected.administratorRole ?? 'None'))
   const eligible = role === 'None' || Boolean(selected?.emailConfirmed && selected.mfaEnabled && !selected.lockedUntilUtc)
   const canAct = accountLoad.isFresh && listLoad.isFresh && changed && eligible && !busy && !unknownOperation
-  const request = async (resend = false) => {
+  const request = async (resend = false, method?: MfaMethod) => {
     if (pending.current || !canAct || !selected || !password || reason.trim().length < 5) return
-    const next: AdministrativeRequest = resend && operation ? operation : { operationId: crypto.randomUUID(), targetUserId: selected.id,
+    const next: AdministrativeRequest = operation ? { ...operation, ...(method ? { verificationMethod: method } : {}) } : { operationId: crypto.randomUUID(), targetUserId: selected.id,
       action: role === 'None' ? 'RemoveAdministratorAccess' : role === 'InstallationOwner' ? 'GrantOwnerAccess' : 'GrantSupportAccess',
-      reason: reason.trim(), version: selected.version, grantVersion: selected.administratorVersion ?? null, currentPassword: password }
+      reason: reason.trim(), version: selected.version, grantVersion: selected.administratorVersion ?? null, currentPassword: password, ...(method ? { verificationMethod: method } : {}) }
     pending.current = true; setBusy(true); setErrors([]); setNotice('')
+    setProof(undefined)
     try {
       const result = resend && challenge ? await resendAdministrativeCode(next, challenge.challengeId) : await prepareAdministrativeAction(next)
       if (active.current) { setOperation(next); setChallenge(result); setProof({ challengeId: result.challengeId, code: '', useRecoveryCode: false }) }
@@ -160,8 +161,10 @@ function AdministratorManagement() {
             <label htmlFor={`${id}-reason`}>Reason / access reference</label><textarea id={`${id}-reason`} required minLength={5} maxLength={500} value={reason} disabled={busy || Boolean(challenge) || !accountLoad.isFresh || Boolean(unknownOperation)} onChange={event => setReason(event.target.value)} />
             <p className="field-help">Privately audited. Do not include passwords, codes, tokens or financial details.</p>
             <label htmlFor={`${id}-password`}>Your current password</label><input id={`${id}-password`} type="password" autoComplete="current-password" required maxLength={128} value={password} disabled={busy || Boolean(challenge) || !canAct} onChange={event => setPassword(event.target.value)} />
-            {challenge && proof ? <VerificationCodeFields challenge={challenge} proof={proof} onChange={setProof} disabled={busy} canRestartExpired onResend={() => void request(Date.now() < Date.parse(challenge.challengeExpiresAtUtc))} /> :
-              <button type="button" disabled={!canAct || !password || reason.trim().length < 5} onClick={() => void request()}>Request access-change MFA code</button>}
+            {challenge && proof ? <AdministrativeVerificationFields challenge={challenge} proof={proof} onChange={setProof} disabled={busy}
+              onMethodChange={method => void request(false, method)}
+              onResend={() => void request((challenge.method ?? 'Email') === 'Email' && Date.now() < Date.parse(challenge.challengeExpiresAtUtc))} /> :
+              <button type="button" disabled={!canAct || !password || reason.trim().length < 5} onClick={() => void request()}>Start access-change verification</button>}
             <div className="household-settings-actions"><button type="submit" className="primary-button" disabled={!canAct || !proof?.code}>Confirm access change</button>
               <button type="button" className="text-button" disabled={busy} onClick={() => { if (confirmDiscard()) { reset(); setErrors([]) } }}>Clear access form</button></div>
           </form></>}

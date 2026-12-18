@@ -56,16 +56,17 @@ async function fetchWithCredentials(
   try {
     return await fetch(input, { ...init, credentials: 'include' })
   } catch (error) {
-    // Obsolete GET cancellation is not a connection failure. Writes are not
-    // canceled or replayed by this read-only plumbing.
+    // Cancellation is not a connection failure. Callers must opt in; normal
+    // financial writes are never canceled or replayed by this plumbing.
     if (init?.signal?.aborted || (error instanceof Error && error.name === 'AbortError')) throw error
     throw new ApiError('Unable to connect to BudgetApp. Please try again.')
   }
 }
 
-async function getAntiforgeryToken(): Promise<string> {
+async function getAntiforgeryToken(signal?: AbortSignal): Promise<string> {
   const response = await fetchWithCredentials('/api/auth/antiforgery', {
     headers: { Accept: 'application/json' },
+    ...(signal ? { signal } : {}),
   })
 
   if (!response.ok) {
@@ -123,8 +124,10 @@ export async function apiDownload(path: string): Promise<ApiDownload> {
 export async function apiPost<TResponse>(
   path: string,
   body: unknown,
+  signal?: AbortSignal,
 ): Promise<TResponse> {
-  const token = await getAntiforgeryToken()
+  const token = await getAntiforgeryToken(signal)
+  signal?.throwIfAborted()
   const response = await fetchWithCredentials(path, {
     method: 'POST',
     headers: {
@@ -133,6 +136,7 @@ export async function apiPost<TResponse>(
       'X-XSRF-TOKEN': token,
     },
     body: JSON.stringify(body),
+    ...(signal ? { signal } : {}),
   })
 
   if (!response.ok) {

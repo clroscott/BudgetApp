@@ -47,6 +47,10 @@ export interface TransactionQuery {
   budgetInclusion?: string
   currency?: string
   spendingOnly?: boolean
+  minAmount?: string
+  maxAmount?: string
+  minAmountExclusive?: boolean
+  maxAmountExclusive?: boolean
 }
 
 export interface UpdateTransactionRequest {
@@ -97,6 +101,7 @@ export async function downloadTransactionsCsv(
   )
   const objectUrl = URL.createObjectURL(download.blob)
   const link = document.createElement('a')
+  link.dataset.tutorialId = 'transaction-tour-download'
   link.href = objectUrl
   link.download = download.fileName ?? 'budgetapp-transactions.csv'
   document.body.appendChild(link)

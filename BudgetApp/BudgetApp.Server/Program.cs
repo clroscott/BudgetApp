@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using BudgetApp.Infrastructure.Administration;
+using BudgetApp.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
 using Serilog;
@@ -63,6 +64,8 @@ try
         options.Filters.Add<ValidateAntiforgeryHeaderFilter>());
     builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme)
         .AddIdentityCookies();
+    MfaPasskeyConfiguration.Register(builder.Services, builder.Configuration);
+    LocalAiConfiguration.Register(builder.Services, builder.Configuration);
     builder.Services.Configure<CookieAuthenticationOptions>(IdentityConstants.TwoFactorUserIdScheme, options =>
     {
         options.Cookie.Name = "__Host-BudgetApp.Verification";
@@ -90,6 +93,14 @@ try
                 if (context.Principal?.Identity?.IsAuthenticated != true) return;
                 var users = context.HttpContext.RequestServices.GetRequiredService<UserManager<BudgetApp.Infrastructure.Identity.ApplicationUser>>();
                 var user = await users.GetUserAsync(context.Principal);
+                var trusted = context.Principal.FindFirst("mfa_trusted_browser")?.Value;
+                if (trusted is not null && (user is null || !Guid.TryParse(trusted, out var browserId) ||
+                    !await context.HttpContext.RequestServices.GetRequiredService<LoginVerificationService>()
+                        .IsTrustedSessionCurrentAsync(user.Id, browserId, user.SecurityStamp!, context.HttpContext.RequestAborted)))
+                {
+                    context.RejectPrincipal();
+                    await context.HttpContext.SignOutAsync(IdentityConstants.ApplicationScheme); return;
+                }
                 if (user?.TwoFactorEnabled == true && !context.Principal.HasClaim("amr", "mfa"))
                 {
                     context.RejectPrincipal();
@@ -119,6 +130,9 @@ try
             if (context.CurrentPrincipal?.HasClaim("amr", "mfa") == true &&
                 context.NewPrincipal?.Identity is System.Security.Claims.ClaimsIdentity identity)
                 identity.AddClaim(new System.Security.Claims.Claim("amr", "mfa"));
+            if (context.CurrentPrincipal?.FindFirst("mfa_trusted_browser") is { } trusted &&
+                context.NewPrincipal?.Identity is System.Security.Claims.ClaimsIdentity refreshed)
+                refreshed.AddClaim(new System.Security.Claims.Claim(trusted.Type, trusted.Value));
             return Task.CompletedTask;
         };
     });
@@ -160,6 +174,15 @@ try
         var authenticationPermitLimit =
             builder.Configuration.GetValue<int?>(
                 "AuthenticationRateLimit:PermitLimit") ?? 10;
+        options.AddPolicy("aiMapping", context =>
+            RateLimitPartition.GetFixedWindowLimiter(
+                context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ??
+                    context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = Math.Clamp(builder.Configuration.GetValue<int?>("AiRateLimit:PermitLimit") ?? 6, 1, 1000),
+                    Window = TimeSpan.FromMinutes(1), QueueLimit = 0, AutoReplenishment = true
+                }));
         options.AddPolicy("authentication", context =>
             RateLimitPartition.GetFixedWindowLimiter(
                 context.Connection.RemoteIpAddress?.ToString() ?? "unknown",

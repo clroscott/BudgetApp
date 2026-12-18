@@ -16,7 +16,8 @@ internal static class VisibleTransactionQuery
         Guid? accountId = null, DateOnly? fromDate = null, DateOnly? toDate = null,
         CategoryType? categoryType = null, Guid? categoryId = null,
         bool uncategorizedOnly = false, string? descriptionSearch = null,
-        string? budgetInclusion = null, string? currency = null, bool spendingOnly = false) =>
+        string? budgetInclusion = null, string? currency = null, bool spendingOnly = false,
+        decimal? minAmount = null, decimal? maxAmount = null, bool minAmountExclusive = false, bool maxAmountExclusive = false) =>
         from transaction in dbContext.Transactions.AsNoTracking()
         join account in dbContext.Accounts.AsNoTracking() on transaction.AccountId equals account.Id
         join category in dbContext.Categories.AsNoTracking() on transaction.CategoryId equals category.Id into categories
@@ -30,6 +31,8 @@ internal static class VisibleTransactionQuery
                transaction.IncludeInHouseholdBudget == true && !transaction.IsExcludedFromBudget) &&
               (!accountId.HasValue || (account.Scope == AccountScope.Household || account.OwnerUserId == userId) && transaction.AccountId == accountId.Value) &&
               (currency == null || account.Currency == currency) &&
+              (!minAmount.HasValue || (minAmountExclusive ? transaction.Amount > minAmount.Value : transaction.Amount >= minAmount.Value)) &&
+              (!maxAmount.HasValue || (maxAmountExclusive ? transaction.Amount < maxAmount.Value : transaction.Amount <= maxAmount.Value)) &&
               (!spendingOnly || category != null && category.Type == CategoryType.Expense ||
                category == null && transaction.Amount > 0) &&
               (budgetInclusion == null ||

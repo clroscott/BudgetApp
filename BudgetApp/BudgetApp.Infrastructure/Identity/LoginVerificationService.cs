@@ -10,14 +10,17 @@ using BudgetApp.Infrastructure.Administration;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
 
 namespace BudgetApp.Infrastructure.Identity;
 
 /// <summary>Durable single-use challenges and recovery codes, using the existing Identity token table.
 /// All consumption/counters are serialized with the user row, including across server processes.</summary>
-public sealed class LoginVerificationService(
+public sealed partial class LoginVerificationService(
     BudgetAppDbContext db, UserManager<ApplicationUser> users, EmailTemplateFactory templates,
-    EmailDispatchService email, IDataProtectionProvider protection, TimeProvider clock, ApplicationAdministratorAccess administrators)
+    EmailDispatchService email, IDataProtectionProvider protection, TimeProvider clock, ApplicationAdministratorAccess administrators,
+    IPasskeyHandler<ApplicationUser> passkeys, ILogger<LoginVerificationService> logger, IHttpContextAccessor httpContexts)
 {
     public static readonly TimeSpan CodeLifetime = TimeSpan.FromMinutes(5);
     public static readonly TimeSpan ChallengeLifetime = TimeSpan.FromMinutes(10);
@@ -28,13 +31,18 @@ public sealed class LoginVerificationService(
     private const string Recovery = "SavedRecoveryCodes";
     private const string Limits = "Limits";
     private readonly IDataProtector protector = protection.CreateProtector("BudgetApp.LoginVerification.Code.v1");
+    private readonly IDataProtector authenticatorProtector = protection.CreateProtector("BudgetApp.Mfa.AuthenticatorSecret.v1");
 
-    public async Task<LoginVerificationStatus> StatusAsync(ApplicationUser user, CancellationToken ct) =>
-        new(user.TwoFactorEnabled, Read<string[]>(
-            (await TokenAsync(user.Id, Recovery, ct))?.Value)?.Length ?? 0);
+    public async Task<LoginVerificationStatus> StatusAsync(ApplicationUser user, CancellationToken ct)
+    {
+        var settings = await SettingsAsync(user, ct);
+        var methods = await MethodsAsync(user, settings, ct);
+        return new(settings.EmailEnabled, Read<string[]>((await TokenAsync(user.Id, Recovery, ct))?.Value)?.Length ?? 0,
+            user.TwoFactorEnabled, settings.AuthenticatorSecret is not null, methods.Contains(settings.Preferred) ? settings.Preferred : methods.FirstOrDefault() ?? "Email", methods);
+    }
 
     public async Task<VerificationChallenge> BeginAsync(Guid userId, VerificationPurpose purpose,
-        string expectedStamp, CancellationToken ct, string? context = null)
+        string expectedStamp, CancellationToken ct, string? context = null, string? method = null)
     {
         Challenge state;
         string code;
@@ -47,17 +55,22 @@ public sealed class LoginVerificationService(
                 await users.IsLockedOutAsync(user)) throw Unavailable();
             var now = clock.GetUtcNow();
             var limits = await GetLimits(userId, ct);
-            CheckLimits(limits, now, sending: true);
+            var settings = await SettingsAsync(user, ct);
+            var methods = purpose == VerificationPurpose.Enable ? ["Email"] : await MethodsAsync(user, settings, ct);
+            method ??= methods.Contains(settings.Preferred) ? settings.Preferred : methods.FirstOrDefault();
+            if (method is null || !methods.Contains(method)) throw Unavailable();
+            CheckLimits(limits, now, sending: method == "Email");
             code = NewCode(Read<Challenge>((await TokenAsync(userId, purpose.ToString(), ct))?.Value)?.ProtectedCode);
             address = user.Email!;
             state = new(Guid.NewGuid(), user.NormalizedEmail!, user.SecurityStamp!, now,
-                now + CodeLifetime, now + ChallengeLifetime, protector.Protect(code), false, context);
+                now + (method == "Email" ? CodeLifetime : ChallengeLifetime), now + ChallengeLifetime,
+                method == "Email" ? protector.Protect(code) : "", method != "Email", context, method, methods, Purpose: purpose.ToString());
             await StoreAsync(userId, purpose.ToString(), state, ct);
-            await StoreAsync(userId, Limits, limits with { LastSentAt = now }, ct);
+            if (method == "Email") await StoreAsync(userId, Limits, limits with { LastSentAt = now }, ct);
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
         }
-        return await Deliver(userId, purpose, state, address, code, ct);
+        return state.Method == "Email" ? await Deliver(userId, purpose, state, address, code, ct) : Response(state);
     }
 
     public async Task<VerificationChallenge?> PendingAsync(Guid userId, Guid challengeId,
@@ -81,7 +94,7 @@ public sealed class LoginVerificationService(
             var user = await LockUserAsync(userId, ct);
             var token = await TokenAsync(userId, purpose.ToString(), ct);
             var previous = Read<Challenge>(token?.Value);
-            if (!Valid(user, previous, challengeId, purpose) || previous!.Context != context || await users.IsLockedOutAsync(user!)) throw Unavailable();
+            if (!Valid(user, previous, challengeId, purpose) || previous!.Context != context || previous.Method != "Email" || await users.IsLockedOutAsync(user!)) throw Unavailable();
             var now = clock.GetUtcNow();
             var limits = await GetLimits(userId, ct);
             CheckLimits(limits, now, sending: true);
@@ -116,11 +129,11 @@ public sealed class LoginVerificationService(
         return Response(state with { Delivered = result.Succeeded });
     }
 
-    public async Task<ApplicationUser> CompleteLoginAsync(Guid userId, VerificationProof proof, CancellationToken ct)
+    public async Task<ApplicationUser> CompleteLoginAsync(Guid userId, VerificationProof proof, CancellationToken ct, HttpContext? http = null)
     {
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         var user = await LockUserAsync(userId, ct) ?? throw Unavailable();
-        if (!await ConsumeLockedAsync(user, VerificationPurpose.Login, proof, ct))
+        if (!await ConsumeLockedAsync(user, VerificationPurpose.Login, proof, ct, http: http))
         {
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct); // Persist failed attempt counters, not just successful consumption.
@@ -169,8 +182,13 @@ public sealed class LoginVerificationService(
                 Ensure(await users.ChangePasswordAsync(user, password, newPassword!));
             else
             {
-                if (purpose == VerificationPurpose.Enable) user.TwoFactorEnabled = true;
-                if (purpose == VerificationPurpose.Disable) user.TwoFactorEnabled = false;
+                if (purpose == VerificationPurpose.Enable) { user.TwoFactorEnabled = true; await StoreAsync(userId, "Methods", new MethodSettings(true, null, "Email"), ct); }
+                if (purpose == VerificationPurpose.Disable)
+                {
+                    user.TwoFactorEnabled = false;
+                    await StoreAsync(userId, "Methods", new MethodSettings(false, null, "Email"), ct);
+                    foreach (var key in await users.GetPasskeysAsync(user)) Ensure(await users.RemovePasskeyAsync(user, key.CredentialId));
+                }
                 if (purpose is VerificationPurpose.Enable or VerificationPurpose.RecoveryCodes)
                 {
                     codes = Enumerable.Range(0, 10).Select(_ =>
@@ -186,6 +204,7 @@ public sealed class LoginVerificationService(
                 Ensure(await users.UpdateSecurityStampAsync(user));
             }
             await RemoveChallengesAsync(userId, ct);
+            await RecordSecurityAsync(userId, purpose.ToString(), ct);
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
         }
@@ -197,8 +216,9 @@ public sealed class LoginVerificationService(
     /// <summary>Caller holds the user row lock and commits failures as well as successful consumption.
     /// Used by email replacement so authorization and the request write share one transaction.</summary>
     public async Task<bool> ConsumeLockedAsync(ApplicationUser user, VerificationPurpose purpose,
-        VerificationProof? proof, CancellationToken ct, string? context = null)
+        VerificationProof? proof, CancellationToken ct, string? context = null, HttpContext? http = null)
     {
+        http ??= httpContexts.HttpContext;
         if (proof is null || string.IsNullOrWhiteSpace(proof.Code) || proof.Code.Length > 100 || await users.IsLockedOutAsync(user)) return false;
         var token = await TokenAsync(user.Id, purpose.ToString(), ct);
         var state = Read<Challenge>(token?.Value);
@@ -207,18 +227,35 @@ public sealed class LoginVerificationService(
         var limits = await GetLimits(user.Id, ct);
         CheckLimits(limits, now, sending: false);
         var correct = false;
-        if (proof.UseRecoveryCode && purpose != VerificationPurpose.Enable)
+        // The client may request the recovery alternative, never skip proof. Route
+        // only through a server-owned, closed set; every branch verifies its factor.
+        switch (SelectProofKind(state!.Method, proof.UseRecoveryCode, purpose))
         {
-            var recovery = await TokenAsync(user.Id, Recovery, ct);
-            var hashes = Read<string[]>(recovery?.Value) ?? [];
-            var hash = HashRecovery(proof.Code);
-            correct = hashes.Any(item => FixedEquals(item, hash));
-            if (correct) recovery!.Value = JsonSerializer.Serialize(hashes.Where(item => !FixedEquals(item, hash)).ToArray());
-        }
-        else if (!proof.UseRecoveryCode && state!.Delivered && now < state.CodeExpiresAt)
-        {
-            try { correct = FixedEquals(protector.Unprotect(state.ProtectedCode), proof.Code.Trim()); }
-            catch (CryptographicException) { /* Lost key ring: fail closed, recovery codes remain usable. */ }
+            case ProofKind.Recovery:
+                var recovery = await TokenAsync(user.Id, Recovery, ct);
+                var hashes = Read<string[]>(recovery?.Value) ?? [];
+                var hash = HashRecovery(proof.Code);
+                correct = hashes.Any(item => FixedEquals(item, hash));
+                if (correct) recovery!.Value = JsonSerializer.Serialize(hashes.Where(item => !FixedEquals(item, hash)).ToArray());
+                break;
+            case ProofKind.Authenticator:
+                correct = await ConsumeAuthenticatorAsync(user, proof.Code, ct);
+                break;
+            case ProofKind.Passkey:
+                if (http is not null && state.AssertionState is not null && proof.CredentialJson is { Length: <= 20000 })
+                {
+                    var result = await passkeys.PerformAssertionAsync(new() { HttpContext = http, CredentialJson = proof.CredentialJson, AssertionState = state.AssertionState });
+                    correct = result.Succeeded && result.User.Id == user.Id && result.Passkey.IsUserVerified;
+                    if (correct) Ensure(await users.AddOrUpdatePasskeyAsync(user, result.Passkey!));
+                }
+                break;
+            case ProofKind.Email:
+                if (state.Delivered && now < state.CodeExpiresAt)
+                {
+                    try { correct = FixedEquals(protector.Unprotect(state.ProtectedCode), proof.Code.Trim()); }
+                    catch (CryptographicException) { /* Lost key ring: fail closed, recovery codes remain usable. */ }
+                }
+                break;
         }
         if (correct)
         {
@@ -227,6 +264,8 @@ public sealed class LoginVerificationService(
             return true;
         }
         limits = limits with { Failures = limits.Failures + 1 };
+        // No credentials, submitted proof, or action-labelled request data in logs.
+        logger.LogWarning("MFA verification rejected for user {UserId}", user.Id);
         await StoreAsync(user.Id, Limits, limits, ct);
         if (limits.Failures >= AttemptLimit)
         {
@@ -234,6 +273,19 @@ public sealed class LoginVerificationService(
             await RemoveChallengesAsync(user.Id, ct);
         }
         return false;
+    }
+
+    private enum ProofKind { Invalid, Email, Authenticator, Passkey, Recovery }
+    private static ProofKind SelectProofKind(string challengeMethod, bool recoveryRequested, VerificationPurpose purpose)
+    {
+        var primary = challengeMethod switch
+        {
+            "Email" => ProofKind.Email, "Authenticator" => ProofKind.Authenticator,
+            "Passkey" => ProofKind.Passkey, _ => ProofKind.Invalid
+        };
+        if (primary == ProofKind.Invalid) return ProofKind.Invalid;
+        if (!recoveryRequested) return primary;
+        return purpose == VerificationPurpose.Enable ? ProofKind.Invalid : ProofKind.Recovery;
     }
 
     private bool Valid(ApplicationUser? user, Challenge? state, Guid id, VerificationPurpose purpose) =>
@@ -256,7 +308,7 @@ public sealed class LoginVerificationService(
     }
     private async Task RemoveChallengesAsync(Guid id, CancellationToken ct)
     {
-        var names = Enum.GetNames<VerificationPurpose>();
+        var names = Enum.GetNames<VerificationPurpose>().Concat(["AuthenticatorEnrollment", "PasskeyEnrollment"]).ToArray();
         db.UserTokens.RemoveRange(await db.UserTokens.Where(x => x.UserId == id &&
             x.LoginProvider == Provider && names.Contains(x.Name)).ToListAsync(ct));
     }
@@ -265,6 +317,8 @@ public sealed class LoginVerificationService(
     internal async Task<string[]> RenewEmailMfaLockedAsync(ApplicationUser user, CancellationToken ct)
     {
         if (!user.EmailConfirmed || !user.TwoFactorEnabled) throw Unavailable();
+        if (!(await SettingsAsync(user, ct)).EmailEnabled)
+            throw new VerificationException("This operator recovery path only resets enrolled email MFA. It cannot reset authenticator apps, passkeys or an account that removed its email method.");
         var codes = Enumerable.Range(0, 10).Select(_ => Convert.ToHexString(RandomNumberGenerator.GetBytes(16)))
             .Select(code => string.Join('-', Enumerable.Range(0, 4).Select(i => code.Substring(i * 8, 8)))).ToArray();
         await RemoveChallengesAsync(user.Id, ct);
@@ -312,14 +366,15 @@ public sealed class LoginVerificationService(
     }
     private static DateTimeOffset Min(DateTimeOffset a, DateTimeOffset b) => a < b ? a : b;
     private static VerificationChallenge Response(Challenge state) => new(state.Id, state.CodeExpiresAt,
-        state.SentAt + Cooldown, state.ExpiresAt, state.Delivered);
+        state.SentAt + Cooldown, state.ExpiresAt, state.Delivered, state.Method, state.Methods ?? ["Email"], state.Purpose);
     private static VerificationException Unavailable() => new("Verification could not be completed. Check your password and code. Codes may be expired, replaced, already used, or belong to another action. Retry or start again; recovery codes are also available.");
     private static void Ensure(IdentityResult result)
     {
         if (!result.Succeeded) throw new VerificationException("The security change was not saved. Check the values and request fresh verification before retrying.");
     }
     private sealed record Challenge(Guid Id, string Email, string Stamp, DateTimeOffset SentAt,
-        DateTimeOffset CodeExpiresAt, DateTimeOffset ExpiresAt, string ProtectedCode, bool Delivered, string? Context = null);
+        DateTimeOffset CodeExpiresAt, DateTimeOffset ExpiresAt, string ProtectedCode, bool Delivered, string? Context = null,
+        string Method = "Email", string[]? Methods = null, string? AssertionState = null, string Purpose = "Login");
     private sealed record AttemptLimits(int Failures, DateTimeOffset WindowStartedAt, DateTimeOffset? LastSentAt);
 }
 

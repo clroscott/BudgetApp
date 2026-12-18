@@ -110,6 +110,14 @@ If public frontend configuration is introduced later, add a documented `.env.exa
 
 AI providers and other secret-bearing services must be called by the ASP.NET backend behind application interfaces.
 
+The optional [local AI import mapping](local-ai-column-mapping.md) and
+[plain-language transaction search](local-ai-transaction-search.md)
+are disabled by default. Normal search, import inspection, profiles and manual
+mapping do not depend on Ollama. After applying the AI-switch migration to the
+intended disposable database, an application administrator can enable the helpers
+with password/MFA confirmation. Operators can enforce `Ai:ForceDisabled` in server
+configuration. No browser AI keys or direct browser-to-Ollama calls are used.
+
 ## Sample Transaction Data
 
 The repository includes `docs/samples/expanded-transaction-search.csv` for local UI testing. It contains 120 entirely fictional transactions dated from March 25 through July 22, 2026, with varied descriptions, amounts, category types, categories, and subcategories.

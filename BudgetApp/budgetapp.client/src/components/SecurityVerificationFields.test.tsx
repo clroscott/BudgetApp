@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { requestSecurityCode, resendSecurityCode, type VerificationChallenge, type VerificationProof } from '../auth/loginVerificationApi'
+import { requestSecurityCode, resendSecurityCode, type SecurityPurpose, type VerificationChallenge, type VerificationProof } from '../auth/loginVerificationApi'
 import { RouterProvider } from '../routing/RouterProvider'
 import { SecurityVerificationFields } from './SecurityVerificationFields'
 import { VerificationCodeFields } from './VerificationCodeFields'
@@ -16,9 +16,9 @@ beforeEach(() => {
   vi.mocked(requestSecurityCode).mockResolvedValue(challenge())
   vi.mocked(resendSecurityCode).mockResolvedValue(challenge())
 })
-function Harness() {
+function Harness({ purpose = 'Enable' }: { purpose?: SecurityPurpose } = {}) {
   const [proof, setProof] = useState<VerificationProof>()
-  return <SecurityVerificationFields purpose="Enable" password="test current password" proof={proof} onChange={setProof} disabled={false} />
+  return <SecurityVerificationFields purpose={purpose} password="test current password" proof={proof} onChange={setProof} disabled={false} />
 }
 async function show() {
   render(<RouterProvider><Harness /></RouterProvider>)
@@ -26,6 +26,19 @@ async function show() {
   await screen.findByLabelText('Email verification code')
 }
 describe('explicit code resending', () => {
+  it.each(['Authenticator', 'Passkey'] as const)('restarts expired %s security verification explicitly without sending email', async method => {
+    vi.mocked(requestSecurityCode).mockResolvedValueOnce(challenge({ method, purpose: 'ManageMethods',
+      expiresAtUtc: new Date(Date.now() - 1000).toISOString(), challengeExpiresAtUtc: new Date(Date.now() - 1000).toISOString() }))
+      .mockResolvedValueOnce(challenge({ challengeId: 'fresh', method, purpose: 'ManageMethods' }))
+    render(<RouterProvider><Harness purpose="ManageMethods" /></RouterProvider>)
+    fireEvent.click(screen.getByRole('button', { name: 'Request verification code' }))
+    const restart = await screen.findByRole('button', { name: 'Request fresh verification' })
+    expect(requestSecurityCode).toHaveBeenCalledTimes(1); expect(resendSecurityCode).not.toHaveBeenCalled()
+    fireEvent.click(restart)
+    await waitFor(() => expect(requestSecurityCode).toHaveBeenLastCalledWith('ManageMethods', 'test current password', method))
+    expect(resendSecurityCode).not.toHaveBeenCalled()
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Request fresh verification' })).toBeNull())
+  })
   it('offers one resend action and preserves the existing challenge during normal resend', async () => {
     await show()
     expect(screen.queryByText('Start new verification')).toBeNull()

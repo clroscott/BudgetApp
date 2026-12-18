@@ -2071,6 +2071,169 @@ At minimum, test the supported desktop browser and one narrow/mobile layout.
 
 ## Adding future regression checks
 
+### Planned tutorials: Annual Overview (#263)
+
+- [ ] Start Read the Annual Overview as Owner and Viewer with an empty or populated
+  year. Select year/scope, confirm period/currency labels and distinguish annual
+  reporting from Annual Targets. No budget is created to fill an empty year.
+- [ ] Walk Budgeted/Actual/Remaining/Income/Net cash flow, a missing versus zero
+  month, category/subcategory averages, uncategorized and other-currency warnings.
+  Do not add overlapping Personal and Household totals.
+- [ ] Open the highlighted spending total. The transaction URL keeps the actual
+  selected year/scope/currency/household. Next returns to that same report selection,
+  not the current year/default scope. The tour cannot edit rows or save presets.
+- [ ] Delay/fail/retry the report or transaction read; stale data cannot advance as
+  a successful empty result. Change household/role, Exit/Escape, replay, Back and
+  both completion destinations. Only tutorial metadata is written.
+- [ ] Use keyboard, 320/390px layouts and 200% zoom: spotlight and dock remain
+  reachable. Only explicitly named read controls operate; neighboring Save/Delete
+  controls and implicit financial form submissions stay unavailable.
+
+### Planned tutorials: Change history (#268)
+
+- [ ] As Owner/Viewer, start with empty and populated permitted history. Explain
+  shared versus own personal activity without displaying another member's private
+  events. Choose dates/person/action/type; Apply and Reset are reads only.
+- [ ] Open available entry details and page matching results without losing
+  filters. Events with no details and empty matches are valid. No entry is invented.
+- [ ] Delay/fail a request, retry, or change household/filter before it returns.
+  Old responses cannot replace current results; failure is not “no activity”.
+- [ ] Finish via Continue reviewing and Return to tutorials, replay and Escape.
+  The guide explains that reading history does not undo its action. No financial,
+  configuration or audit writes occur except tutorial progress metadata.
+
+### Planned tutorials: Export (#269)
+
+- [ ] Choose/read/apply account/date/category/description/currency/inclusion
+  filters. Draft filter edits cannot be confused with the active export filters.
+  Matching results include all pages, retain signs and separate currencies.
+- [ ] The privacy prompt precedes the optional export action. Complete once
+  without downloading (zero export requests), then once with a deliberate click
+  (one file request). Starting, replaying or advancing never downloads anything.
+- [ ] Inspect empty results, shared/private projection, excluded/voided filter
+  rules and undone imports. Private account names/notes are not revealed. Use only
+  disposable data; the guide does not create example financial records.
+- [ ] Delay/fail the export. Pending download blocks Next; failure is visible.
+  Retry search reloads records, not the download; any new download is intentional.
+  Completion does not falsely claim that the browser saved a file successfully.
+- [ ] Keyboard/mobile/zoom can reach filters, optional export, normal
+  Next, Exit/Escape and both completion destinations without enabling row edits or
+  preset saves. All non-metadata mutations remain absent.
+
+### Planned tutorials: Dashboard customization (#267)
+
+- [ ] As Owner/Viewer, keep the existing layout unchanged; also test an empty
+  layout. Open Customize, inspect cards/order/columns, Cancel, finish and replay.
+  No financial write or automatic reset/save occurs.
+- [ ] Add/remove a card, use keyboard Earlier/Later, change desktop columns and
+  explicitly Save. Mobile stacks normally; there is no claim of arbitrary resizing.
+- [ ] Delay/fail initial layout reads and lose a save reply. Check saved layout
+  reads the result before another Save/Reset; it never repeats the command.
+- [ ] Exit/Escape preserves dirty choices; normal leaving/discard guards remain.
+  Changed household/role, both completion destinations, keyboard, zoom and narrow
+  screen coach/error visibility are checked without modifying other users' layouts.
+
+### Planned tutorials: Recurring expenses (#261)
+
+- [ ] Select an existing expectation, open Edit, inspect scope/placement/dates,
+  Cancel unchanged and finish without a write. Replay selects the existing item
+  rather than forcing another Add. Viewer can use their own Personal item but
+  cannot edit Household items or build a monthly budget.
+- [ ] Use disposable data to add an expectation with a real chosen name/amount,
+  active expense subcategory and compatible optional account. The guide never
+  clicks Add/Save or posts transactions. Detailed/Overall, date range and optional
+  expected day are explained without forcing artificial changes.
+- [ ] Optionally choose a same-scope month and explicitly Build from recurring
+  expenses. All applicable expectations contribute to a new Draft. Existing
+  budgets are kept, never replaced/activated. No applicable items, inactive
+  categories, mixed placement modes and normal validation errors recover safely.
+- [ ] Delay/fail reads, fail the post-save refresh, and lose a create/update reply.
+  A confirmed save is not offered as another Add; an unknown result requires a
+  list check and deliberate saved-item selection rather than guessing identity.
+- [ ] Changed item/scope/period/household/role blocks an unrelated outcome. Back,
+  Restart, dirty Exit/Escape, both completion destinations, keyboard/mobile/zoom
+  preserve normal guards and keep controls/errors reachable.
+
+### Planned tutorials: Spending-total evidence checklist (#264)
+
+- [ ] Choose an Annual Overview year/scope, compare the household/period/currency,
+  and distinguish a missing monthly budget, explicit zero and independent Annual
+  Targets. Check overlapping Personal/Household scopes without adding them.
+- [ ] Follow its actual spending link. Read applied filters/count/all-page currency
+  totals; inspect inclusion, refunds/signs, excluded/voided rows and uncategorized
+  spending. Applying another read view is not represented as the same report total.
+- [ ] Inspect visible Unfinished/Awaiting review/Completed-undone imports and
+  relevant history/details. Empty or privacy-limited evidence is not a diagnosis.
+  No upload, approval, correction, reversal, deletion or export occurs.
+- [ ] Delay/fail report/transaction/import/history reads and retry them; unavailable
+  is never called zero or absent. Pre-existing dirty import corrections must be
+  resolved outside the read-only guide, not silently discarded.
+- [ ] Return to the original report context, both completion choices, replay,
+  changed household/role, Escape and keyboard/mobile/zoom work. The conclusion
+  states evidence may be insufficient and never starts a financial correction.
+
+### Planned tutorials: Reusable import profiles (#257)
+
+- [ ] Use an existing profile unchanged, create a needed new one, and edit a
+  disposable existing one. Check exact/unique headers, ignored/optional columns,
+  single signed amount versus debit/credit, localized text dates/numbers and
+  leading-zero text guidance. No forced save or duplicate is required on replay.
+- [ ] Viewer can inspect Mapping details and choose an active profile but cannot
+  change shared configuration. Only accessible account names appear; a preferred
+  private account never grants access or reveals its name to another member.
+- [ ] Save explicitly, then select that mapping on the CSV/Excel import page.
+  No file/inspection/upload/approval is required to finish. Download a template
+  only if requested; Start import tutorial is a separate explicit handoff.
+- [ ] Delay/fail reads, fail the post-save refresh and lose a create/update reply.
+  Check the saved list and deliberately select the saved mapping after restart;
+  no second Create is offered as a recovery shortcut. Save and Cancel remain
+  reachable together at 320px and keyboard/zoom.
+- [ ] Dirty Exit/Escape preserves edits; normal discard guards remain. Change
+  household/role/selected profile, Back, replay and both completion destinations.
+  Exiting/replaying while an optional handoff is delayed must not start it later.
+
+### Planned tutorials: Finance setup (#265)
+
+- [ ] Choose Accounts, Categories, and Both separately. Existing setup can be kept
+  without a write. Account/category lists distinguish unavailable from empty.
+  A selected saved account remains selected when returning from Categories.
+- [ ] Add only a needed disposable account with chosen type/currency/scope. Check
+  privacy wording before saving; Viewer can create/manage their own Personal
+  account but not shared Household accounts. Currency is not converted and
+  transaction budget inclusion does not change automatically with account scope.
+- [ ] Keep or explicitly add a needed shared category/subcategory. Explain types,
+  parent organization and Rename everywhere's displayed-label effect without
+  changing amounts, forcing reordering or restructuring historical records.
+  Viewer has no shared configuration controls; empty setup is described honestly.
+- [ ] Fail/delay reads and post-save refresh, lose create/update/reorder replies,
+  check the saved list before any retry, and resolve unsaved drafts explicitly.
+  A pre-write list is not accepted as confirmation; no automatic duplicate is made.
+- [ ] Exercise Back, replay, changed household/role/account, dirty Exit/Escape,
+  ordinary discard cancellation and both completion destinations. At 320/390px,
+  keyboard and zoom, all long-form controls can be reached above the coach without
+  forced clicks or silent discard. No importing/budgeting starts automatically.
+
+### Planned tutorials: Household invitations (#266)
+
+- [ ] Inspect existing members and Pending/Expired/Revoked/Accepted invitations
+  before choosing New. Replay can retain a member/invitation without sending.
+  Viewer can review access with no inaccessible management requirement.
+- [ ] Owner can choose Admin/Editor/Viewer; Admin only Editor/Viewer. Explain
+  shared access versus private accounts/notes/files, own Personal-account actions,
+  and household Admin versus application administration. No role is changed by
+  tutorial navigation and existing owner/lifecycle safeguards remain.
+- [ ] Use a disposable fake recipient and recorded delivery only. Check email/
+  role, explicitly Send once, wait for a saved list and inspect Pending status.
+  No Next/Back/Exit/Replay sends, resends, revokes or accepts an invitation.
+- [ ] Test email-delivery failure, known save plus failed refresh, lost response,
+  duplicate/member conflict and read failures. Saved/delivered/accepted stay
+  distinct. Post-error list check precedes explicit recovery selection; an old
+  pre-send list is not confirmation. A deliberate Resend is a separate message.
+- [ ] Finish honestly with Pending, undelivered, expired, revoked or accepted
+  status without waiting for another person. Check changed household/role/record,
+  dirty Exit/Escape, both completion destinations, keyboard/mobile/zoom and error
+  reachability. No tokens/recipient addresses/message content enter progress.
+
 When a feature is added or a defect is fixed:
 
 1. Add at least one successful-path check to the relevant section.
@@ -2109,3 +2272,370 @@ Use this template for a new manual case:
 - [ ] [Workflow] Starting from [precondition], when [action] is performed,
       [expected result] occurs and remains correct after [refresh/restart if relevant].
 ```
+# Transaction search/correction tutorial (#259)
+
+- [ ] Start with a filtered search; check all-page count, signed refunds and
+  separately labelled currencies. Pending filter edits must be applied first.
+- [ ] Choose the exact row, inspect parent/subcategory, keep correct data
+  unchanged, or deliberately Save one correction. Budget inclusion saves
+  separately. Other rows' pending inclusion choices must not be discarded.
+- [ ] Try read-only shared projections, Viewer-owned permitted records, empty
+  results and another result page. Private fields/other members' accounts stay
+  protected. No sample transaction or forced edit is needed to finish.
+- [ ] Verify confirmed Save + failed refresh, record falling outside filters,
+  uncertain reply + cancelled/failed/successful saved-state check. Never repeat
+  the write automatically; reload is not proof the original request succeeded.
+- [ ] Change household/role/selected ID/query and use Back/restart. No silent
+  retarget. Exit/Escape keeps drafts and normal navigation warnings. Continue
+  stays at original filtered results; Return to tutorials opens the library.
+- [ ] Test desktop, narrow phone, keyboard, actual 200% zoom and screen reader;
+  page controls, recovery, Save/Cancel and coach remain reachable while scrolling.
+
+# Category and import-recovery guides (#258/#255)
+
+- [ ] Categorization: take both posted and staged paths, choose parent/child,
+  keep correct rows unchanged or explicitly save. Staged saves return changed
+  approved rows to Pending. Never auto-approve, create transactions or save rules.
+- [ ] Inspect an existing active rule before considering New. Verify method,
+  text, restriction and priority. Save only deliberately. Rule creation alone
+  must not recategorize posted transactions. Cancel and confirm Reapply; compare
+  current Fill/Reapply counts, zero matches, and replacement warnings.
+- [ ] Check Viewer/read-only paths, private imports, stale reads, lost create
+  replies, selection/household/role changes, Back to the known saved rule, and
+  normal dirty-row/rule navigation protection. No duplicate create on replay.
+- [ ] Recovery: distinguish staged correction from permanent staged discard.
+  Cancel discard, keep unchanged, then on disposable data explicitly discard.
+  Confirm status/list evidence; absence alone must not be called success.
+- [ ] Completed imports: explicitly open read-only Undo preview. Try eligible,
+  edited/referenced/voided/missing/blocked rows and post-preview changes. Whole-
+  batch blockers must remain enforced; no deletion fallback or partial Undo.
+- [ ] Confirm a disposable eligible Undo, inspect retained history and relevant
+  totals; test lost reply and failed preview/reload without another command.
+  Replay an already-undone batch; never run Undo automatically. Optional corrected
+  upload starts a NEW staged import with normal warnings/review/approval.
+- [ ] For both guides test phone/desktop, scroll, keyboard, actual 200% zoom,
+  screen reader, Exit/Escape/focus return, Continue and Return to tutorials.
+
+# Import problems guide (#256)
+
+- [ ] Choose upload/layout, existing staged rows, or No current problem. Do not
+  manufacture an invalid file. CSV and Excel preview/worksheet selection, header
+  profiles, signed/four-decimal values and date/number culture remain normal.
+- [ ] Try wrong/blank worksheet, unsupported file type/layout, invalid row amount/
+  date and missing fields. Row validation is visible and inspectable as the task;
+  request errors still pause the coach. Save only intended corrections and check
+  source row/worksheet context. Invalid rows cannot be called resolved.
+- [ ] Get a known repeated-file 409 rejection. Allowance must stay unchecked
+  until deliberately chosen. A possible row duplicate is a separate decision;
+  compare available Transactions evidence, Exclude an existing duplicate, or
+  intentionally Approve/acknowledge a legitimate same-value transaction. No
+  tutorial action checks allowance, acknowledges, approves all or completes.
+- [ ] Lose upload and profile-create replies. Repeated writes stay locked while
+  saved imports/profiles are inspected; no filename-based success inference or
+  automatic replay. Check both coach and actual Review this import link handoffs.
+- [ ] Test changed file/account/scope/role, failed reads, Viewer-owned Personal
+  imports and inaccessible private imports, Back/restart/Exit/Escape/dirty guards.
+  Check phone/desktop, scroll, keyboard, actual zoom and screen reader.
+
+# Budget state and annual-target guides (#262/#260)
+
+- [ ] Lifecycle: independently try Copy, Reopen and Return to Draft with disposable
+  plans. Check selected month/scope/status, a different copy source, an existing
+  destination, already editable/Draft plans and Keep unchanged. No forced reset,
+  duplicate copy, delete or status change is needed to finish.
+- [ ] For the original returned Draft only, optionally choose a saved annual plan
+  containing that month in the same scope. Select only that month and explicitly
+  enable replacement. Cancel, then deliberately confirm; compare saved planned
+  amounts and unchanged transactions/annual targets. Active/Closed stay protected.
+  Back/replay must never reallocate automatically; old replaced values are not
+  promised recoverable. Exit is not Undo.
+- [ ] Annual path: use the alternate launch on Build your first budget. Check
+  fiscal year/start month including a year-crossing fiscal plan, Personal/Household
+  scope, Overall/Detailed confirmation, blank targets and explicit zero. Save
+  intended targets only; already correct saved plans need no practice edit.
+- [ ] Keep Draft replacement off. Inspect individual allocation impacts, create
+  only chosen missing Drafts, or keep existing months. Cancel the normal creation
+  confirmation. Finish with annual targets alone if no monthly plan is needed.
+- [ ] Open a month using both the actual page link and coach. Verify cancellation
+  of dirty navigation leaves the same step. Check the actual selected month,
+  scope, currency, independent plan amounts and transaction actuals. Save intended
+  adjustments, keep Draft or optionally activate; inspect Closed without reopening.
+  Annual saves, allocation and activation must not create ledger transactions.
+- [ ] Test failed reads, lost Copy/allocation/save replies and explicit saved-state
+  inspection. No repeated write or stale state may certify success. Change
+  household/role/context, use Back/restart, and inspect Viewer/private boundaries.
+- [ ] Check Continue budgeting/annual targets and Return to tutorials, Exit/Escape,
+  focus return, phone/desktop scrolling, keyboard, actual 200% zoom and screen
+  reader. Each chapter starts at the top of its coach; primary endings remain
+  reachable without clipping. Retest the original import and Quick monthly guides.
+
+# Additional MFA: authenticator apps, passkeys and trusted browsers (#136/#194)
+
+Use disposable Development accounts and test mail delivery. Apply the passkey-only
+migration to Development first; never test lockouts/recovery using real account
+secrets. These human/device cases remain unchecked until actually performed.
+
+- [ ] Confirm an existing email-only enrollment still signs in and changes settings
+  as before, and unenrolled accounts stay unenrolled. Open the methods panel on
+  demand; failed reads are not an empty method list and block its writes.
+- [ ] Set up an authenticator with QR and manual entry on actual phone apps. Showing
+  or scanning the key must not enroll it; explicitly confirm the current code.
+  Try wrong/expired/reused codes and ten-minute expiry. Wait for the next code
+  after enrollment. Observe the once-only recovery codes and navigation warning.
+- [ ] Add another method with current password and fresh purpose-bound verification.
+  Prefer/switch Email, Authenticator and Passkey without automatic resends or reset
+  attempt budgets. Try recovery-code fallback, old/reused codes and lost key-ring
+  decryption. No weaker method may be silently restored or automatically enabled.
+- [ ] Remove one of several factors, cancel removal, and attempt final-factor
+  removal. Only explicit whole-MFA disable can remove the last factor, and it must
+  preserve the last-eligible-installation-owner rule. Replace recovery codes and
+  change password/email using each applicable method; stale proofs must fail.
+- [ ] Enroll and name a real Windows Hello/phone passkey and a supported security
+  key with user verification. Test browser cancellation/timeout, unsupported
+  browser, maximum ten keys, rename/removal, session-bound enrollment and replay.
+  Login remains password first, then the selected passkey, not passwordless.
+- [ ] Verify the intended HTTPS origin/RP on the eventual host. Credentials from
+  localhost/another domain must not authenticate there. Wrong origin, wrong
+  account, wrong ceremony, old assertion, missing device verification, stale stamp
+  and cloned/reused nonzero signature counters must fail closed.
+- [ ] Explicitly trust a private browser at successful MFA login; leave unchecked
+  by default. On the next login it still requires password but may skip the factor.
+  A different browser is not trusted. Verify 30-day expiry, individual/all revoke,
+  eviction after ten live trust records, stamp/password/security changes and
+  immediate rejection of revoked trusted sessions. Fresh-MFA sessions are separate.
+- [ ] A trusted session cannot change factors, replace codes, change password/email
+  or execute privileged administration without fresh action-bound proof. An operator
+  email recovery request must reject an account without an enrolled email method;
+  it never removes an authenticator/passkey or bypasses lost-factor recovery policy.
+- [ ] Simulate a lost success reply for enrollment, removal, preference, trust and
+  recovery-code replacement. No automatic repeat. Explicitly read saved state or
+  sign in again after stamp invalidation, then inspect actual methods. Once-only
+  codes cannot be retrieved. Leaving/changing identity clears UI secrets and late
+  responses cannot publish into another account; dirty navigation stays protected.
+- [ ] Security notifications go only to the affected account and delivery failure
+  does not undo an authorized change. Private history is bounded to 50/90 days,
+  contains controlled actions/timestamps, and is absent from household activity.
+  Inspect logs/browser storage for absence of keys, codes, passwords/assertions.
+- [ ] Check desktop, 390/320px phones, keyboard, actual 200% zoom and screen reader.
+  Test native credential UI, paste/autofill single-flight login, explicit settings
+  submission, expired-session restart, error focus and recovery/code display.
+- [ ] On an isolated SQL Server copy, race the same OTP/recovery/passkey proof
+  across processes and race method removal, disable/owner changes and trust revoke.
+  Consumption must be at most once, attempt counts must not reset, the last factor/
+  eligible owner must remain protected, and no database lock spans email delivery.
+# Additional MFA: application-administrator support
+
+Use disposable Development accounts and intercepted/file email. Do not disable
+your sole real installation owner's MFA, revoke real users' sessions, or send real
+recovery messages for this test. The additional-MFA migration must already be
+applied to the disposable test database.
+
+- [ ] As a support administrator and as an installation owner signed in with MFA,
+  open Application administration → MFA support. Confirm installation-wide counts
+  against more than 20 synthetic users; list paging/filtering must not cap counts.
+- [ ] Open an account link outside the current list page. Compare email-only,
+  authenticator-only, mixed-method and MFA-off accounts. Preferred method, passkey
+  count, current trusted-browser count and recovery availability match Account
+  settings. No secrets, QR keys, credential/device names or private personal
+  security events appear. Refresh after expiry or a method/security-stamp change.
+- [ ] Email recovery is offered only for a verified non-admin account with enrolled
+  email MFA. A support link only selects the action; nothing is emailed or changed
+  until password, fresh MFA, reason and explicit confirmation are completed. Other
+  factors remain enrolled after recipient recovery. Admin accounts are protected.
+- [ ] On Account support and Administrators, select each enrolled operator method.
+  Switching clears old proof; authenticator/passkey does not send email. Completing
+  a device prompt never executes the action automatically. Try cancel, timeout,
+  expired challenge, wrong code, recovery code, action/version change and replay.
+- [ ] Revoke a disposable account's sessions: its trusted-browser count becomes
+  zero and old trusted sessions stop working; methods remain enrolled. Verify the
+  private administrative audit and notification outcome, not household activity.
+- [ ] Test failed reads, failed refresh, lost write response and access revocation.
+  Unavailable data is not displayed as MFA off; stale details have no action links.
+  Rapid account/filter/page switches cannot publish another account's late result.
+  A lost write offers recorded-result lookup and never automatically retries.
+- [ ] Ordinary/household-admin, anonymous and password-only operator sessions cannot
+  access either MFA admin endpoint or page data. Removing an operator grant hides
+  retained data on the next denied read. Test same-browser account changes.
+- [ ] At 320/390 px, 200% zoom, keyboard-only and screen-reader use, verify labels,
+  loading/errors, focus, method selection, confirmation and navigation without
+  clipped text, horizontal page overflow or hidden actions. Use a real disposable
+  authenticator/passkey in addition to the automated virtual-device coverage.
+
+## Optional local AI column mapping (#21)
+
+Use disposable data only; never send a real bank file to this test.
+See [local AI mapping](local-ai-column-mapping.md)
+for endpoint/configuration details. Apply the AI-switch migration described below.
+
+- [ ] With AI saved off (or `Ai:Enabled=false` before any saved choice), verify ordinary CSV/Excel inspection, saved profiles,
+  manual mapping and staging without Ollama running. AI requests return a clear
+  disabled response; no provider/model connection occurs.
+- [ ] With explicitly enabled local AI, send synthetic headers to the mapping API
+  for a permitted account. Verify typed mapping, always-required confirmation,
+  no saved profile/import/transaction, no financial audit write and no-store headers.
+- [ ] Test household Viewer own personal account versus household/other personal
+  accounts, outsider/anonymous/unconfirmed users, archived account and permissions
+  revoked while inference is running. Status is application-admin/MFA only.
+- [ ] Test missing and ambiguous columns, combined amount versus split debit/credit,
+  balance columns, duplicate/oversize headers and header-embedded instructions.
+  A complete or well-formed mapping is never treated as authorization to save.
+- [ ] Stop Ollama, select a missing configured model, cancel an inference and exceed
+  rate/concurrency bounds. Error/timeout must leave normal inspection and staging
+  available, without an automatic retry or cloud fallback.
+- [ ] Verify no raw headers, prompts, model responses, sample rows or secrets appear
+  in application logs. Confirm the local-only service configuration before using
+  any real data.
+- [ ] On new-structure CSV and Excel files, confirm mapping is offered normally.
+  No AI request happens during account/file selection, inspection, sheet selection,
+  existing-profile use or a standard upload. Click Suggest mapping with AI once;
+  network payload contains account ID and column names, never row values/file bytes.
+- [ ] Edit an incomplete suggestion (including ambiguous dates), switch combined
+  versus debit/credit amounts and try balance/duplicate columns. Only valid choices
+  can be copied. Source preview uses original row numbers and is clearly raw, not
+  parsed. Check localized date/number formats and refunds after ordinary staging.
+- [ ] Change manual fields while inference runs. The reply never overwrites them.
+  Use these mappings changes only five core fields; profile name, categories,
+  default account, amount signs and date/decimal formats remain intact. No profile,
+  import or official transaction exists until its ordinary explicit action.
+- [ ] Cancel pending AI, discard a finished proposal, navigate away, change file,
+  account, worksheet, household and signed-in user. Late results cannot appear in
+  the new context. Manual fields and unsaved-change protection still work. After
+  a failed/cancelled suggestion, save a manually mapped disposable import normally.
+- [ ] With AI off/Ollama stopped, model missing, timeout and request limits reached,
+  verify short local feedback, no background retry/cloud fallback, and no disabled
+  manual controls. Existing Viewer/profile-save restrictions remain unchanged.
+- [ ] Open Application administration → Local AI with and without application-admin
+  MFA access. Off means installation was not checked, not model missing. Refresh
+  while unavailable; stale status is labelled. A denied read removes old status;
+  changing user cannot reveal the prior user's late result.
+- [ ] At 320/390 px and 200% zoom, use keyboard/screen reader for Suggest, Cancel,
+  warning expansion, editing and acceptance. Preview scrolls within its region,
+  columns do not bleed, focus returns to manual Date on acceptance, and all actions
+  remain reachable. Complete this human check and run the new/full frontend tests
+  outside the sandbox before merge; automated UI execution is not yet verified.
+
+### Installation AI on/off control
+
+Apply `20261017203000_AddLocalAiSwitch` only to a backed-up disposable database for
+verification. The nullable initial setting preserves `Ai:Enabled` until first saved.
+
+- [ ] As support administrator and installation owner signed in with MFA, open
+  Application administration → Local AI. Turn on, then off using password, fresh
+  MFA, a non-sensitive reason and explicit confirmation. Preparing or entering a
+  code alone never changes the setting. Try email, authenticator and passkey proof.
+- [ ] Restart the backend and read from a second backend process sharing the test
+  database. The saved choice persists without a settings cache. Normal mapping and
+  imports remain usable when off. No official transactions, household activity,
+  user/security-stamp changes or notification emails result from the switch.
+- [ ] Check private audit actor/action/reason/outcome/operation ID. Replay a completed
+  operation after a later opposite change: it returns its recorded result without
+  applying the old choice again. Lost-response UI blocks new writes and offers
+  recorded-result lookup. Never use real email during development verification.
+- [ ] Verify anonymous, ordinary/household administrators and password-only operator
+  sessions cannot read settings or prepare/complete changes. Test missing CSRF,
+  wrong password/proof, expired or changed method, action/reason/version tampering,
+  revoked administrator grant and a request targeting another user's ID.
+- [ ] Two admins load the same version. After one saves, the other's old operation
+  fails with a conflict and cannot overwrite the new choice. Refresh, cancel the
+  stale form and explicitly start again. No mutation automatically retries.
+- [ ] Stop Ollama while AI is on. Model status fails independently; Turn AI off
+  remains usable. Confirm off even with an invalid model setting. Invalid settings
+  prevent enabling with clear guidance, not leaked provider details.
+- [ ] Set `Ai:ForceDisabled=true` on test hosts and restart: even a saved on choice
+  is effectively off. UI cannot override this block but can save off. After the
+  first saved choice, changing `Ai:Enabled` is only a default and does not replace it.
+- [ ] Disable during a slow suggestion, then also try off→on before it completes.
+  Old replies are discarded in both cases; new requests while off never reach the
+  provider. Ollama itself may still finish already-running computation.
+- [ ] Keyboard/mobile/zoom: controls, reasons, MFA, confirmation and errors fit;
+  cancelling clears credentials, changing user drops late results, and accidental
+  navigation is guarded. Do not call this merge-ready until affected/full backend
+  and frontend tests, migration/model checks and this human QA have been run.
+
+### Transactions: separate AI search and regular signed-amount filters
+
+Use disposable transactions and a locally installed model. See
+[AI transaction search](local-ai-transaction-search.md). Apply the admin-switch
+migration to the disposable database first. No additional search migration exists.
+
+- [ ] Regular search remains fully usable with AI off/Ollama stopped. Set signed
+  min/max limits with ≥/> and ≤/<. Compare `50`, `50.0001`, negative refunds and equal
+  inclusive bounds. Reject empty/reversed ranges, too much precision and strict
+  limits without amounts. No rounding or currency conversion is introduced.
+- [ ] Seed more than 100 matches and another member's private transaction. Reconcile
+  page counts, exact per-currency totals, export and saved filters across inclusive/
+  strict boundaries. Mixed currencies remain separate, private rows stay invisible,
+  and amount changes break an annual-report reconciliation until original filters
+  are restored. Test URL paste, reload, Back/Forward and page changes.
+- [ ] Select CAD in regular controls. Ask “Groceries over $50 last month.” No request
+  occurs while typing. Preview resolves to the previous calendar month in household
+  time, correct category and strict `> 50`, without an extra Groceries-description
+  condition. Results do not change until Use these filters is clicked.
+- [ ] Accept: regular date/category/description/amount controls and URL update, page
+  resets to one, and the same list/totals/export show matching records. Account,
+  budget inclusion, currency and Spending only remain unchanged. Edit/reset those
+  regular filters afterward; no hidden second search is active. The AI prompt itself
+  is not saved, but ordinary description filters can appear in URL/history/presets.
+- [ ] Test “exactly -50.0001 on October 1, 2026,” ambiguous categories, unclear dates,
+  a missing currency for amount searches, OR/fiscal/grouping requests and requests
+  to edit/delete/share records. Unsupported or ambiguous requests must not silently
+  become broader searches. AI can be wrong; confirm the displayed proposal.
+- [ ] Ask “over $1,000 last month” and compare the preview with regular `> 1000`.
+  It must never become `> 1`. Try signed/four-decimal grouped amounts, “over 50 and
+  more than 100,” and inclusive/strict duplicate endpoints. Malformed `1,50`, `1k`,
+  `1 000`, excessive precision, negated comparisons and contradictory ranges give
+  nearby guidance, without a model call or a partial search.
+- [ ] Ask `description contains "over 50 last month"`, then add `and over 1000
+  this month` outside the quotes. Quoted text stays a description, while outside
+  filters remain checked. Unclosed quotes give a short correction message.
+- [ ] Use duplicate subcategory names under different parents: the preview shows
+  the full path. Check its retained account name, budget inclusion, currency and
+  transaction type. Asking for Income with Spending only selected explains the
+  conflict and blocks acceptance until the regular control is changed and a new
+  preview is requested. Unmentioned date/category/description/amount filters clear
+  on acceptance; retained restrictions never change implicitly.
+- [ ] In admin → Local AI, expand What AI can access. The explanation includes
+  typed search text, category metadata, currency and reference date, distinguishes
+  those from existing transaction rows, and says the local model is on the app
+  server. Do not enter secrets into the request or use real financial data for QA.
+- [ ] Cancel or discard; decline the unsaved-edit navigation warning on acceptance.
+  Both the edit and preview remain. Change manual filters, household, role, signed-in
+  user or route during inference. Old results cannot appear/apply in the new context.
+- [ ] Disable AI during a slow request (also off→on), revoke view permission or change
+  categories. Late proposals are discarded. Try timeout, busy, rate limits, malformed
+  replies and stopped model. Short feedback stays beside the AI bar; regular inputs
+  remain usable. No automatic retry or financial write is performed.
+- [ ] Network/model payload contains only request/category metadata/date/currency,
+  never transactions, account details or private notes. Test 320/390 px, keyboard,
+  screen reader and 200% zoom: all amount operators, preview details and buttons are
+  reachable without bleeding columns or page-wide overflow. Retest transactions
+  tutorials and unsaved corrections. Human acceptance remains unchecked.
+
+### MFA proof routing and audit-boundary regression (PR #290)
+
+Use disposable accounts, fake email and test authenticator/passkey credentials.
+Do not disable CI/security checks or enter real recovery secrets into logs/issues.
+
+- [ ] On an authenticator challenge, submit its valid current TOTP with recovery
+  mode selected: no sign-in occurs. Submit invalid recovery text: still no sign-in.
+  Switch back to the enrolled factor and intentionally submit the valid TOTP; it
+  succeeds, demonstrating no fallback and no accidental TOTP consumption.
+- [ ] Submit a real disposable recovery code in normal-factor mode: it fails and
+  does not consume that code. Explicitly select recovery and submit it: success.
+  Starting another challenge and replaying the consumed recovery code fails.
+- [ ] Verify email and real WebAuthn flows, wrong origins/accounts, missing user
+  verification, cross-purpose/context proofs, expired/replaced challenges, and
+  account-wide attempt limits still behave as documented. Recovery cannot enable
+  MFA without the enrollment proof or bypass privileged-action requirements.
+- [ ] Submit an unknown or CRLF-injected method/action using a disposable API test.
+  It is rejected without echoing the injected label, changing settings, creating a
+  forged audit event or consuming the intended valid proof. The normal action
+  subsequently records its expected canonical security-history label.
+- [ ] Reject a password-change MFA proof and inspect test service logs/token values:
+  no old/new password, submitted proof, authenticator secret/manual key or arbitrary
+  request label appears. Failure logs retain only the user ID; successful private
+  history remains useful. Never copy production secrets to perform this check.
+- [ ] Restore the client from the lockfile and run the unchanged high-severity audit,
+  client tests/build and Node 22/24 CI. Confirm that CodeQL and dependency/security
+  checks pass without suppression, dismissal or reduced audit coverage. Automated
+  evidence does not mark the browser/MFA acceptance items above as passed.

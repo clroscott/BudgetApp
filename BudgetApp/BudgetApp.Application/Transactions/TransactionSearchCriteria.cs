@@ -12,7 +12,8 @@ public sealed record TransactionSearchCriteria(
     string? DescriptionSearch,
     string? BudgetInclusion = null,
     string? Currency = null,
-    bool SpendingOnly = false)
+    bool SpendingOnly = false, decimal? MinAmount = null, decimal? MaxAmount = null,
+    bool MinAmountExclusive = false, bool MaxAmountExclusive = false)
 {
     public static TransactionSearchCriteria Create(
         Guid? accountId,
@@ -22,12 +23,14 @@ public sealed record TransactionSearchCriteria(
         Guid? categoryId,
         bool uncategorizedOnly,
         string? descriptionSearch,
-        string? budgetInclusion = null, string? currency = null, bool spendingOnly = false)
+        string? budgetInclusion = null, string? currency = null, bool spendingOnly = false,
+        decimal? minAmount = null, decimal? maxAmount = null, bool minAmountExclusive = false, bool maxAmountExclusive = false)
     {
         if (fromDate > toDate)
         {
             throw new ArgumentException("From date cannot be after to date.");
         }
+        ValidateAmounts(minAmount, maxAmount, minAmountExclusive, maxAmountExclusive);
 
         CategoryType? parsedCategoryType = null;
         if (!string.IsNullOrWhiteSpace(categoryType))
@@ -66,6 +69,17 @@ public sealed record TransactionSearchCriteria(
             parsedCategoryType,
             categoryId,
             uncategorizedOnly,
-            normalizedDescriptionSearch, inclusion, normalizedCurrency, spendingOnly);
+            normalizedDescriptionSearch, inclusion, normalizedCurrency, spendingOnly, minAmount, maxAmount, minAmountExclusive, maxAmountExclusive);
+    }
+
+    public static void ValidateAmounts(decimal? min, decimal? max, bool minExclusive, bool maxExclusive)
+    {
+        const decimal limit = 99999999999999.9999m;
+        if (new[] { min, max }.Any(value => value is { } amount && (amount < -limit || amount > limit || decimal.Round(amount, 4) != amount)))
+            throw new ArgumentException("Amount limits must fit 14 whole digits and at most four decimal places.");
+        if (minExclusive && min is null || maxExclusive && max is null)
+            throw new ArgumentException("Choose an amount for each strict limit.");
+        if (min > max || min.HasValue && min == max && (minExclusive || maxExclusive))
+            throw new ArgumentException("The amount range is empty or reversed.");
     }
 }

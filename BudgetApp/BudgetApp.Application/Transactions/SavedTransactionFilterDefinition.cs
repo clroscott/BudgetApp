@@ -7,7 +7,8 @@ public sealed record SavedTransactionFilterDefinition(
     string AccountId, string DateMode, string PastDays, string SpecificDate,
     string SpecificMonth, string FromDate, string ToDate, string CategoryType,
     string CategoryId, string SubcategoryId, string Description,
-    string BudgetInclusion, string Currency, bool SpendingOnly)
+    string BudgetInclusion, string Currency, bool SpendingOnly,
+    string MinAmount = "", string MaxAmount = "", bool MinAmountExclusive = false, bool MaxAmountExclusive = false)
 {
     public const string Uncategorized = "__uncategorized__";
 
@@ -41,7 +42,8 @@ public sealed record SavedTransactionFilterDefinition(
             default: throw new ArgumentException("Date filter is not supported.");
         }
         var criteria = TransactionSearchCriteria.Create(account, from, to, CategoryType,
-            child ?? category, CategoryId == Uncategorized, Description, BudgetInclusion, Currency, SpendingOnly);
+            child ?? category, CategoryId == Uncategorized, Description, BudgetInclusion, Currency, SpendingOnly,
+            ParseAmount(MinAmount), ParseAmount(MaxAmount), MinAmountExclusive, MaxAmountExclusive);
         return this with
         {
             AccountId = account?.ToString() ?? "", PastDays = days,
@@ -52,7 +54,9 @@ public sealed record SavedTransactionFilterDefinition(
             CategoryType = criteria.CategoryType?.ToString() ?? "",
             CategoryId = CategoryId == Uncategorized ? Uncategorized : category?.ToString() ?? "",
             SubcategoryId = child?.ToString() ?? "", Description = criteria.DescriptionSearch ?? "",
-            BudgetInclusion = criteria.BudgetInclusion ?? "", Currency = criteria.Currency ?? ""
+            BudgetInclusion = criteria.BudgetInclusion ?? "", Currency = criteria.Currency ?? "",
+            MinAmount = criteria.MinAmount?.ToString(CultureInfo.InvariantCulture) ?? "",
+            MaxAmount = criteria.MaxAmount?.ToString(CultureInfo.InvariantCulture) ?? ""
         };
     }
 
@@ -62,6 +66,14 @@ public sealed record SavedTransactionFilterDefinition(
         if (!Guid.TryParse(value, out var id) || id == Guid.Empty)
             throw new ArgumentException("The filter contains an invalid account or category identifier.");
         return id;
+    }
+    public static decimal? ParseAmount(string? value)
+    {
+        if (string.IsNullOrEmpty(value)) return null;
+        if (value.Length > 20 || !System.Text.RegularExpressions.Regex.IsMatch(value, @"\A-?\d{1,14}(\.\d{1,4})?\z", System.Text.RegularExpressions.RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(50)) ||
+            !decimal.TryParse(value, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var amount))
+            throw new ArgumentException("Use signed amounts with a decimal point and at most four decimal places.");
+        return amount;
     }
     private static DateOnly ParseDate(string? value) =>
         DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)

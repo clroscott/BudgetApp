@@ -15,6 +15,8 @@ public sealed class ApplicationAdministrationState
 {
     public int Id { get; set; } = 1;
     public bool BootstrapCompleted { get; set; }
+    public bool? AiEnabled { get; set; }
+    public string AiSettingsVersion { get; set; } = "initial";
 }
 internal sealed class ApplicationAdministratorGrantConfiguration : IEntityTypeConfiguration<ApplicationAdministratorGrant>
 {
@@ -34,6 +36,7 @@ internal sealed class ApplicationAdministrationStateConfiguration : IEntityTypeC
         builder.ToTable("ApplicationAdministrationState");
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Id).ValueGeneratedNever();
+        builder.Property(x => x.AiSettingsVersion).HasMaxLength(32).IsConcurrencyToken().IsRequired();
         builder.HasData(new ApplicationAdministrationState { Id = 1, BootstrapCompleted = false });
     }
 }

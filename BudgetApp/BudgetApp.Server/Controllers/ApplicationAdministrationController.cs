@@ -27,6 +27,10 @@ public sealed class ApplicationAdministrationController(ApplicationAdministratio
         await Run(async () => Ok(new { items = await administration.SearchAsync(search, ct) }));
     [HttpGet("accounts/{id:guid}")]
     public async Task<IActionResult> Account(Guid id, CancellationToken ct) => await Run(async () => Ok(await administration.GetAccountAsync(id, ct)));
+    [HttpGet("mfa/summary")]
+    public async Task<IActionResult> MfaSummary(CancellationToken ct) => await Run(async () => Ok(await administration.MfaSummaryAsync(ct)));
+    [HttpGet("accounts/{id:guid}/mfa")]
+    public async Task<IActionResult> MfaAccount(Guid id, CancellationToken ct) => await Run(async () => Ok(await administration.MfaAccountAsync(id, ct)));
     [HttpGet("administrators"), Authorize(Policy = "ApplicationOwner")]
     public async Task<IActionResult> Administrators(int page = 1, CancellationToken ct = default) => await Run(async () => {
         var result = await administration.AdministratorsAsync(page, ct);

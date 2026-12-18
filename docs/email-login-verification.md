@@ -2,8 +2,11 @@
 
 ## Test it in Development
 
-No database migration is required: this feature uses existing Identity user/token
-tables. Existing accounts remain unenrolled. Restart the app after building.
+The original email feature uses existing Identity user/token tables. The
+additional-methods update adds `20261017165727_AddMfaPasskeyCredentials` for native
+Identity passkey storage. Apply it to Development before running the updated app;
+no migration was applied by this work. Existing accounts stay unenrolled unless
+they already enabled email MFA. Restart the app after building.
 
 1. Sign in with an account whose current email address is confirmed.
 2. Open **Account settings → Multi-factor authentication (MFA) → Set up MFA**.
@@ -26,8 +29,9 @@ exhaust real-account recovery codes or simulate failures on production email.
 ## Behavior and boundaries
 
 - Optional per account; separate from required email-ownership confirmation.
-- Email is the only enrolled method in this release. Recovery codes are a fallback,
-  not a trusted device or an automatic security reset.
+- Email is one optional enrolled method. Authenticator apps and passkeys can be
+  enrolled and chosen separately. Recovery codes are a fallback, not an automatic
+  security reset. See [additional MFA](additional-mfa-plan.md).
 - Six-digit cryptographically random email codes expire after five minutes;
   challenges expire after ten minutes, including after resend. Resending replaces
   the old code and requires a one-minute cooldown across verification emails for
@@ -95,11 +99,12 @@ flag. Old password-only sessions cannot acquire that proof by refreshing.
 
 ## Deferred work
 
-Authenticator apps/phone/passkeys, multiple enrolled methods, trusted devices,
-application-admin method policies, mandatory verification, and a general notification
-centre are not implemented. Losing both mailbox access and every recovery code has
-no self-service bypass. A separately reviewed operator recovery protocol is required;
-household Owner/Admin roles cannot reset another person's account verification.
+Phone/SMS, application-admin method policies, mandatory verification, passwordless
+passkey sign-in and a general notification centre remain deferred. Authenticator
+apps, multiple methods, second-factor passkeys and trusted browsers are implemented
+in the additional-methods update. Losing every enrolled factor and every recovery
+code has no self-service bypass. Household Owner/Admin roles cannot reset another
+person's account verification.
 
 The limited #130 operator-assisted **email** recovery path is described in
 `docs/application-administration.md`. It still requires the registered mailbox and

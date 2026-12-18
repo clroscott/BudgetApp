@@ -14,6 +14,8 @@ export function transactionFilterKey(query: TransactionQuery) {
     inclusion: query.budgetInclusion ?? '',
     currency: query.currency ?? '',
     spending: !!query.spendingOnly,
+    minAmount: query.minAmount ?? '', maxAmount: query.maxAmount ?? '',
+    minAmountExclusive: !!query.minAmountExclusive, maxAmountExclusive: !!query.maxAmountExclusive,
   })
 }
 

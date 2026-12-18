@@ -18,6 +18,10 @@ export interface TransactionFilters {
   budgetInclusion: string
   currency: string
   spendingOnly: boolean
+  minAmount?: string
+  maxAmount?: string
+  minAmountExclusive?: boolean
+  maxAmountExclusive?: boolean
 }
 
 function formatLocalDate(date: Date) {
@@ -31,6 +35,7 @@ function addDays(date: Date, days: number) {
 export function createDefaultFilters(today = new Date()): TransactionFilters {
   return {
     accountId: '', budgetInclusion: '', currency: '', spendingOnly: false,
+    minAmount: '', maxAmount: '', minAmountExclusive: false, maxAmountExclusive: false,
     dateMode: 'pastDays', pastDays: '30', specificDate: formatLocalDate(today),
     specificMonth: formatLocalDate(today).slice(0, 7), fromDate: formatLocalDate(addDays(today, -29)),
     toDate: formatLocalDate(today), categoryType: '', categoryId: '', subcategoryId: '', description: '',
@@ -43,6 +48,10 @@ export function createInitialFilters(searchText = window.location.search): Trans
   defaults.budgetInclusion = search.get('budgetInclusion') ?? ''
   defaults.currency = search.get('currency') ?? ''
   defaults.spendingOnly = search.get('spendingOnly') === 'true'
+  defaults.minAmount = search.get('minAmount') ?? ''
+  defaults.maxAmount = search.get('maxAmount') ?? ''
+  defaults.minAmountExclusive = search.get('minAmountExclusive') === 'true'
+  defaults.maxAmountExclusive = search.get('maxAmountExclusive') === 'true'
   defaults.categoryType = (search.get('categoryType') ?? '') as CategoryType | ''
   defaults.categoryId = search.get('uncategorizedOnly') === 'true' ? uncategorizedFilterValue : search.get('categoryId') ?? ''
   defaults.subcategoryId = search.get('subcategoryId') ?? ''
@@ -64,6 +73,7 @@ function validDate(value: string) {
   return Number.isFinite(date.getTime()) && formatLocalDate(date) === value && date.getFullYear() >= 1
 }
 export function buildTransactionQuery(filters: TransactionFilters, page: number, today = new Date()): TransactionQuery {
+  validateAmountLimits(filters)
   const query: TransactionQuery = {
     accountId: filters.accountId || undefined, budgetInclusion: filters.budgetInclusion || undefined,
     currency: filters.currency || undefined, spendingOnly: filters.spendingOnly || undefined,
@@ -71,6 +81,8 @@ export function buildTransactionQuery(filters: TransactionFilters, page: number,
     categoryId: filters.categoryId === uncategorizedFilterValue ? undefined : filters.subcategoryId || filters.categoryId || undefined,
     uncategorizedOnly: filters.categoryId === uncategorizedFilterValue || undefined,
     description: filters.description.trim() || undefined, page,
+    minAmount: filters.minAmount || undefined, maxAmount: filters.maxAmount || undefined,
+    minAmountExclusive: filters.minAmountExclusive || undefined, maxAmountExclusive: filters.maxAmountExclusive || undefined,
   }
   if (filters.dateMode === 'pastDays') {
     const days = Number(filters.pastDays)
@@ -107,7 +119,22 @@ export function storedFilterIntent(filters: TransactionFilters): TransactionFilt
     toDate: filters.dateMode === 'range' ? filters.toDate : '',
     categoryType: filters.categoryType, categoryId: filters.categoryId, subcategoryId: filters.subcategoryId,
     description: filters.description.trim(), budgetInclusion: filters.budgetInclusion,
-    currency: filters.currency, spendingOnly: filters.spendingOnly }
+    currency: filters.currency, spendingOnly: filters.spendingOnly,
+    minAmount: filters.minAmount ?? '', maxAmount: filters.maxAmount ?? '',
+    minAmountExclusive: Boolean(filters.minAmountExclusive), maxAmountExclusive: Boolean(filters.maxAmountExclusive) }
+}
+
+// Compare exact four-decimal integers, never rounded JavaScript money values.
+export function validateAmountLimits(filters: Pick<TransactionFilters, 'minAmount' | 'maxAmount' | 'minAmountExclusive' | 'maxAmountExclusive'>) {
+  const scaled = (value: string | undefined): bigint | null => {
+    if (!value) return null
+    if (!/^-?\d{1,14}(\.\d{1,4})?$/.test(value)) throw new Error('Use signed amounts with up to 14 whole digits and four decimal places.')
+    const [whole, fraction = ''] = value.replace('-', '').split('.')
+    return (value.startsWith('-') ? -1n : 1n) * (BigInt(whole) * 10000n + BigInt(fraction.padEnd(4, '0')))
+  }
+  const min = scaled(filters.minAmount), max = scaled(filters.maxAmount)
+  if (filters.minAmountExclusive && min === null || filters.maxAmountExclusive && max === null) throw new Error('Choose an amount for each strict limit.')
+  if (min !== null && max !== null && (min > max || min === max && (filters.minAmountExclusive || filters.maxAmountExclusive))) throw new Error('The amount range is empty or reversed.')
 }
 export function filterIntentKey(filters: TransactionFilters) {
   return JSON.stringify(storedFilterIntent(filters))

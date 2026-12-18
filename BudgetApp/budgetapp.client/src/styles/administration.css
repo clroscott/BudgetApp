@@ -1,6 +1,27 @@
 /* Application operators and account directory, separate from household settings.
    Page width, gutters and headings belong to page-frame.css. */
 
+.admin-mfa-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: 1rem;
+}
+
+.admin-mfa-summary dd {
+  margin: 0.25rem 0 0;
+  font-size: 1.75rem;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.admin-mfa-account {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.admin-mfa-account .admin-account-status {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
 .admin-support-layout {
   display: grid;
   grid-template-columns: minmax(16rem, 1fr) minmax(0, 2fr);
@@ -133,6 +154,10 @@
   font-weight: 700;
   text-decoration: none;
 }
+
+.local-ai-switch form { display: grid; gap: 0.65rem; max-width: 42rem; min-width: 0; }
+.local-ai-switch :is(input, textarea, select) { width: 100%; min-width: 0; box-sizing: border-box; }
+.local-ai-switch .notice-card { overflow-wrap: anywhere; }
 
 @media (max-width: 55rem) {
   .admin-user-details {

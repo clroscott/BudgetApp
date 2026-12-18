@@ -1,7 +1,29 @@
 import { describe, expect, it } from 'vitest'
-import { buildTransactionQuery, createDefaultFilters, filterIntentKey, storedFilterIntent } from './transactionFilters'
+import { buildTransactionQuery, createDefaultFilters, createInitialFilters, filterIntentKey, storedFilterIntent } from './transactionFilters'
+import { transactionFilterLocation, readTransactionLocation } from './transactionLocation'
+import { transactionFilterKey } from './reportContext'
 
 describe('shared transaction filter intent', () => {
+  it('round-trips exact signed amount strings and strict limits through URLs, pagination and saved intent', () => {
+    const filters = { ...createDefaultFilters(), dateMode: 'all' as const, minAmount: '50.0001', maxAmount: '99999999999999.9999', minAmountExclusive: true }
+    const query = buildTransactionQuery(filters, 2)
+    const url = transactionFilterLocation(filters, 2, null)
+    const restored = readTransactionLocation(url.slice(url.indexOf('?')))
+    expect(restored.query).toMatchObject(query)
+    expect(createInitialFilters(url.slice(url.indexOf('?'))).maxAmount).toBe('99999999999999.9999')
+    expect(storedFilterIntent(filters).minAmountExclusive).toBe(true)
+    expect(transactionFilterKey(query)).not.toBe(transactionFilterKey({ ...query, minAmount: undefined, minAmountExclusive: undefined }))
+  })
+  it.each(['NaN', '1e3', '1,000', '50.00001', '100000000000000'])('rejects unsupported amount notation: %s', minAmount => {
+    expect(() => buildTransactionQuery({ ...createDefaultFilters(), minAmount }, 1)).toThrow()
+  })
+  it('handles equality, strict endpoints and negative amounts without rounding', () => {
+    const filters = { ...createDefaultFilters(), minAmount: '-50.0001', maxAmount: '-50.0000', minAmountExclusive: true }
+    expect(buildTransactionQuery(filters, 1).minAmount).toBe('-50.0001')
+    expect(() => buildTransactionQuery({ ...filters, minAmount: '-50.0000' }, 1)).toThrow(/empty/)
+    expect(() => buildTransactionQuery({ ...filters, minAmount: '' }, 1)).toThrow(/strict/)
+    expect(buildTransactionQuery({ ...filters, minAmount: '-50', maxAmount: '-50', minAmountExclusive: false }, 1)).toBeTruthy()
+  })
   it('keeps a rolling period rolling instead of persisting today’s resolved dates', () => {
     const filters = storedFilterIntent(createDefaultFilters(new Date(2026, 0, 30)))
     expect(filters.dateMode).toBe('pastDays')

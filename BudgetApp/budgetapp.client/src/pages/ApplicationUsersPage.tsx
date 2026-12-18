@@ -49,6 +49,7 @@ function UserDirectory() {
         </dl>
         <div className="admin-user-actions">{load.isFresh ? <>
           <AppLink className="secondary-button" to={`/admin?account=${encodeURIComponent(account.id)}`} aria-label={`Account support for ${account.email}`}>Account support</AppLink>
+          <AppLink className="text-button" to={`/admin/mfa?account=${encodeURIComponent(account.id)}`} aria-label={`MFA support for ${account.email}`}>MFA support</AppLink>
           {user?.isApplicationOwner && <AppLink className="text-button" to={`/admin/administrators?account=${encodeURIComponent(account.id)}`} aria-label={`Manage administrator access for ${account.email}`}>Manage administrator access</AppLink>}
         </> : <p className="field-help">Refresh the list before opening this account.</p>}</div>
       </li>)}</ul>

@@ -48,10 +48,20 @@ async function prepare() {
   await select()
   fireEvent.change(screen.getByLabelText('Reason / access reference'), { target: { value: 'Authorized support role.' } })
   fireEvent.change(screen.getByLabelText('Your current password'), { target: { value: 'current secret password' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Request access-change MFA code' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Start access-change verification' }))
   fireEvent.change(await screen.findByLabelText('Email verification code'), { target: { value: '001234' } })
 }
 describe('application administrator management', () => {
+  it('switches to an enrolled authenticator without granting access or resending email', async () => {
+    vi.mocked(api.prepareAdministrativeAction).mockResolvedValueOnce({ ...challenge, method: 'Email', methods: ['Email', 'Authenticator'], purpose: 'Administration' })
+      .mockResolvedValueOnce({ ...challenge, challengeId: 'new-proof', method: 'Authenticator', methods: ['Email', 'Authenticator'], purpose: 'Administration' })
+    show(); await prepare()
+    const initial = vi.mocked(api.prepareAdministrativeAction).mock.calls[0][0]
+    fireEvent.change(screen.getByLabelText('Your verification method'), { target: { value: 'Authenticator' } })
+    expect((await screen.findByLabelText('Authenticator code') as HTMLInputElement).value).toBe('')
+    expect(api.prepareAdministrativeAction).toHaveBeenLastCalledWith({ ...initial, verificationMethod: 'Authenticator' })
+    expect(api.resendAdministrativeCode).not.toHaveBeenCalled(); expect(api.completeAdministrativeAction).not.toHaveBeenCalled()
+  })
   it('opens a directory-linked account with fresh role/version data without searching or granting', async () => {
     show(true, '/admin/administrators?account=target-id')
     await screen.findByLabelText('New application access')
@@ -106,7 +116,7 @@ describe('application administrator management', () => {
     show(); await prepare(); vi.mocked(window.confirm).mockReturnValue(true)
     fireEvent.click(screen.getByRole('button', { name: 'Confirm access change' }))
     await screen.findByText('Lost response')
-    expect((screen.getByRole('button', { name: 'Request access-change MFA code' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByRole('button', { name: 'Start access-change verification' }) as HTMLButtonElement).disabled).toBe(true)
     fireEvent.click(screen.getByRole('button', { name: 'Check recorded result' }))
     await screen.findByText('Recorded access change.')
     expect(api.completeAdministrativeAction).toHaveBeenCalledOnce(); expect(api.getAdministrativeResult).toHaveBeenCalledOnce()
@@ -131,6 +141,6 @@ describe('application administrator management', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Search accounts' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Select account target@example.test' }))
     await screen.findByText(/This account must confirm its email/)
-    expect((screen.getByRole('button', { name: 'Request access-change MFA code' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByRole('button', { name: 'Start access-change verification' }) as HTMLButtonElement).disabled).toBe(true)
   })
 })

@@ -39,7 +39,7 @@ public sealed partial class ApplicationAdministrationTests
     {
         using var h = new Harness(); using var admin = h.Client(); using var anonymous = h.Client();
         await h.Admin(admin, enroll: false); var (id, ordinary) = await h.Target(); using var target = ordinary;
-        foreach (var path in new[] { "/api/admin/users", "/api/admin/accounts?search=target", $"/api/admin/accounts/{id}", "/api/admin/audit", $"/api/admin/actions/{Guid.NewGuid()}" })
+        foreach (var path in new[] { "/api/admin/users", "/api/admin/ai/settings", "/api/admin/ai/status", "/api/admin/accounts?search=target", $"/api/admin/accounts/{id}", "/api/admin/audit", $"/api/admin/actions/{Guid.NewGuid()}" })
         {
             Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync(path)).StatusCode);
             Assert.Equal(HttpStatusCode.Forbidden, (await target.GetAsync(path)).StatusCode);
@@ -222,9 +222,11 @@ public sealed partial class ApplicationAdministrationTests
         public readonly Guid AdminId = Guid.NewGuid(); public readonly TestClock Clock = new(); public readonly TestSender Sender = new();
         public string TargetEmail { get; } = $"target-{Guid.NewGuid():N}@example.test";
         public WebApplicationFactory<Program> Host { get; }
-        public Harness()
+        public Harness(bool forceAiOff = false, bool invalidAiModel = false)
         {
             Host = root.WithWebHostBuilder(b => {
+                if (forceAiOff) b.UseSetting("Ai:ForceDisabled", "true");
+                if (invalidAiModel) b.UseSetting("Ai:Model", "invalid model");
                 b.ConfigureTestServices(s => { s.RemoveAll<TimeProvider>(); s.AddSingleton<TimeProvider>(Clock);
                     s.RemoveAll<IEmailSender>(); s.AddSingleton<IEmailSender>(Sender); }); });
             using var scope = Host.Services.CreateScope(); scope.ServiceProvider.GetRequiredService<BudgetAppDbContext>().Database.EnsureCreated();

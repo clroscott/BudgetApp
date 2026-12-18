@@ -34,7 +34,8 @@ public sealed class TransactionCsvExportService(
         bool uncategorizedOnly,
         string? descriptionSearch,
         CancellationToken cancellationToken,
-        string? budgetInclusion = null, string? currency = null, bool spendingOnly = false)
+        string? budgetInclusion = null, string? currency = null, bool spendingOnly = false,
+        decimal? minAmount = null, decimal? maxAmount = null, bool minAmountExclusive = false, bool maxAmountExclusive = false)
     {
         await authorizationService.RequireViewAsync(
             householdId,
@@ -48,7 +49,7 @@ public sealed class TransactionCsvExportService(
             categoryType,
             categoryId,
             uncategorizedOnly,
-            descriptionSearch, budgetInclusion, currency, spendingOnly);
+            descriptionSearch, budgetInclusion, currency, spendingOnly, minAmount, maxAmount, minAmountExclusive, maxAmountExclusive);
         var transactions = await transactionRepository.ListVisibleForExportAsync(
             householdId,
             userId,

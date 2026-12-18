@@ -30,6 +30,17 @@
   box-shadow: var(--small-shadow);
 }
 
+.rule-form-fields {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: inherit;
+  gap: inherit;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
 .rule-form-heading,
 .rule-form-actions {
   grid-column: 1 / -1;
@@ -1315,6 +1326,48 @@
 .import-mapping-panel .table-scroll-region {
   max-width: 100%;
   overflow-x: auto;
+}
+
+.ai-mapping-panel {
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--border-strong);
+  border-inline-start: 4px solid var(--accent);
+  border-radius: var(--radius-panel);
+  background: var(--surface-soft);
+  overflow-wrap: anywhere;
+}
+
+.ai-mapping-panel :is(h3, h4) { margin-block: 0 0.5rem; }
+.ai-mapping-panel .field-help { margin-block: 0.4rem; }
+.ai-mapping-heading, .ai-mapping-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+.ai-mapping-heading { justify-content: space-between; }
+.ai-mapping-panel :is(.import-profile-grid, .table-scroll-region, details) { margin-block: 1rem; }
+.ai-mapping-panel .import-profile-grid > label { min-width: 0; }
+.ai-mapping-panel .import-preview-table { min-width: 40rem; }
+.ai-mapping-panel .import-preview-table td { max-width: 16rem; overflow-wrap: anywhere; }
+.ai-mapping-problems { border-inline-start: 3px solid var(--accent); padding-inline-start: 1.5rem; }
+
+.transaction-ai-search { padding: 1rem; border: 1px solid var(--border); border-inline-start: 4px solid var(--accent); border-radius: var(--radius-panel); background: var(--surface-soft); margin-block: 1rem; min-width: 0; overflow-wrap: anywhere; }
+.transaction-ai-heading { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: baseline; }
+.transaction-ai-heading h2 { margin: 0; font-family: inherit; font-size: 1.05rem; }
+.transaction-ai-heading > span, .transaction-ai-search .field-help { color: var(--muted); font-size: 0.85rem; }
+.transaction-ai-search form { display: grid; gap: 0.4rem; margin-block: 0.75rem; }
+.transaction-ai-input { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+.transaction-ai-input input { flex: 1 1 20rem; min-width: 0; }
+.transaction-ai-proposal { border-top: 1px solid var(--border); margin-top: 1rem; padding-top: 0.75rem; }
+.transaction-ai-proposal dl { display: flex; flex-wrap: wrap; gap: 0.7rem 1.5rem; }
+.transaction-ai-proposal :is(dt, dd) { margin: 0; }
+.transaction-ai-proposal dt { color: var(--muted); font-size: 0.85rem; }
+.transaction-ai-kept { padding: 0.65rem 0.8rem; border: 1px solid var(--border); border-radius: 0.5rem; background: var(--surface); }
+.transaction-ai-kept h4 { margin: 0; font-family: inherit; font-size: 0.9rem; }
+.transaction-ai-kept dl { margin-block: 0.5rem 0; }
+.transaction-amount-filter { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.5rem; min-width: 0; }
+@media (max-width: 40rem) { .transaction-ai-input { align-items: stretch; flex-direction: column; } .transaction-ai-input input { flex-basis: auto; } }
+
+@media (max-width: 40rem) {
+  .ai-mapping-heading { align-items: stretch; flex-direction: column; }
+  .ai-mapping-actions > button { width: 100%; }
 }
 
 /* Shared budget-inclusion editors and staged-row validation. */

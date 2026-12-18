@@ -13,6 +13,7 @@ using BudgetApp.Infrastructure.Identity;
 using BudgetApp.Infrastructure.Administration;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Identity;
 
 namespace BudgetApp.Infrastructure.Data;
 
@@ -69,6 +70,26 @@ public sealed class BudgetAppDbContext(DbContextOptions<BudgetAppDbContext> opti
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+
+        // Identity v3 adds passkeys. Preserve the existing v1 column shapes:
+        // enabling passkeys must not shrink unrelated production identity data.
+        builder.Entity<IdentityUserToken<Guid>>().Property(x => x.LoginProvider).HasColumnType("nvarchar(450)").Metadata.SetMaxLength(null);
+        builder.Entity<IdentityUserToken<Guid>>().Property(x => x.Name).HasColumnType("nvarchar(450)").Metadata.SetMaxLength(null);
+        builder.Entity<IdentityUserLogin<Guid>>().Property(x => x.LoginProvider).HasColumnType("nvarchar(450)").Metadata.SetMaxLength(null);
+        builder.Entity<IdentityUserLogin<Guid>>().Property(x => x.ProviderKey).HasColumnType("nvarchar(450)").Metadata.SetMaxLength(null);
+        builder.Entity<ApplicationUser>().Property(x => x.PhoneNumber).Metadata.SetMaxLength(null);
+        // Identity's base context reads schema options from DI, which standalone
+        // contexts do not have. Explicitly map the same v3 passkey shape in both.
+        builder.Entity<IdentityUserPasskey<Guid>>(passkey =>
+        {
+            passkey.ToTable("AspNetUserPasskeys");
+            passkey.Property(x => x.CredentialId).HasMaxLength(1024);
+            passkey.OwnsOne(x => x.Data).ToJson();
+            passkey.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.UserId).IsRequired().OnDelete(DeleteBehavior.Cascade);
+            passkey.HasIndex(x => x.UserId);
+            // SQL Server clustered keys are limited to 900 bytes; WebAuthn IDs may be 1024.
+            passkey.HasKey(x => x.CredentialId).IsClustered(false);
+        });
 
         builder.Entity<ApplicationUser>()
             .Property(user => user.DisplayName)
