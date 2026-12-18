@@ -25,6 +25,9 @@ import { TutorialContext } from '../tutorials/tutorialContext'
 import { importTutorialKey } from '../tutorials/importTutorialState'
 import { importProblemsTutorialKey } from '../tutorials/importProblemsTutorialState'
 import { ApiError } from '../api/apiClient'
+import { AuthContext } from '../auth/authContext'
+import { AiColumnMappingPanel } from '../ai/AiColumnMappingPanel'
+import type { AiColumnMapping } from '../ai/aiApi'
 
 const maxFileSizeBytes = 10 * 1024 * 1024
 const standardCsvHeaders = new Set([
@@ -48,6 +51,15 @@ function isStandardCsvStructure(headers: string[]) {
 }
 
 export function CsvImportPage() {
+  const userId = useContext(AuthContext)?.user?.id
+  const { currentHousehold } = useHouseholds()
+  // A new owner must never render the previous owner's file, preview or proposal,
+  // even for the render before asynchronous cleanup effects run.
+  return <CsvImportWorkspace key={JSON.stringify([userId, currentHousehold?.id])} />
+}
+
+function CsvImportWorkspace() {
+  const userId = useContext(AuthContext)?.user?.id
   const tutorial = useContext(TutorialContext)
   const { currentHousehold } = useHouseholds()
   const householdId = currentHousehold?.id
@@ -69,6 +81,7 @@ export function CsvImportPage() {
   const [unknownWrite, setUnknownWrite] = useState<'profile' | 'upload' | null>(null)
   const revision = useRef(0)
   const pending = useRef(false)
+  const manualDateColumn = useRef<HTMLSelectElement | null>(null)
   const isExcel = selectedFile?.name.toLowerCase().endsWith('.xlsx') ?? false
   const confirmDiscard = useUnsavedChangesGuard(
     Boolean(selectedFile) && !result, 'Leave your transaction upload or mapping before it has been imported?',
@@ -131,7 +144,7 @@ export function CsvImportPage() {
       isCurrent = false
       contextRevision.current++
     }
-  }, [householdId, loadAttempt])
+  }, [householdId, loadAttempt, userId])
 
   const selectedAccount = useMemo(
     () => accounts.find(account => account.id === selectedAccountId) ?? null,
@@ -284,6 +297,14 @@ export function CsvImportPage() {
 
   const setMappingField = (field: keyof SaveImportProfile, value: string | null) =>
     setMapping(current => current ? { ...current, [field]: value } : current)
+
+  const applyAiMapping = (suggested: AiColumnMapping) => {
+    setMapping(current => current ? { ...current,
+      dateColumn: suggested.dateColumn ?? '', descriptionColumn: suggested.descriptionColumn ?? '',
+      amountColumn: suggested.amountColumn, debitColumn: suggested.debitColumn, creditColumn: suggested.creditColumn,
+    } : current)
+    manualDateColumn.current?.focus()
+  }
 
   return (
     <PageFrame contentClassName="import-content">
@@ -457,6 +478,10 @@ export function CsvImportPage() {
               <h2>Map these columns once</h2>
               <p>Save this mapping and future files with the same headers will be detected automatically.</p>
             </div>
+            {!isUploading && !unknownWrite && <AiColumnMappingPanel
+              key={JSON.stringify([userId, householdId, selectedAccountId, fileRevision, inspection.selectedWorksheetId, inspection.headers])}
+              householdId={householdId!} accountId={selectedAccountId} inspection={inspection}
+              onApply={applyAiMapping} />}
             <div className="import-profile-grid">
               <label className="import-mapping-profile-name">
               <span>Profile name</span><input value={mapping.name} disabled={isUploading}
@@ -471,7 +496,7 @@ export function CsvImportPage() {
                   creditColumn: 'Credit / money in',
                   categoryColumn: 'Category',
                   subcategoryColumn: 'Subcategory',
-                }[field]}</span><select value={mapping[field] ?? ''} disabled={isUploading}
+                }[field]}</span><select ref={field === 'dateColumn' ? manualDateColumn : null} value={mapping[field] ?? ''} disabled={isUploading}
                   onChange={event => setMappingField(field, event.target.value || null)}>
                   <option value="">Not mapped</option>
                   {inspection.headers.map(header =>

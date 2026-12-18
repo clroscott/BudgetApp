@@ -30,7 +30,9 @@ public sealed class TransactionsController(
         CancellationToken cancellationToken,
         [FromQuery] int page = 1,
         [FromQuery] string? budgetInclusion = null, [FromQuery] string? currency = null,
-        [FromQuery] bool spendingOnly = false)
+        [FromQuery] bool spendingOnly = false,
+        [FromQuery] decimal? minAmount = null, [FromQuery] decimal? maxAmount = null,
+        [FromQuery] bool minAmountExclusive = false, [FromQuery] bool maxAmountExclusive = false)
     {
         if (!TryGetUserId(out var userId))
         {
@@ -50,7 +52,7 @@ public sealed class TransactionsController(
                 uncategorizedOnly,
                 description,
                 page,
-                cancellationToken, budgetInclusion, currency, spendingOnly));
+                cancellationToken, budgetInclusion, currency, spendingOnly, minAmount, maxAmount, minAmountExclusive, maxAmountExclusive));
         }
         catch (Exception exception) when (IsExpected(exception))
         {
@@ -70,7 +72,9 @@ public sealed class TransactionsController(
         [FromQuery] string? description,
         CancellationToken cancellationToken,
         [FromQuery] string? budgetInclusion = null, [FromQuery] string? currency = null,
-        [FromQuery] bool spendingOnly = false)
+        [FromQuery] bool spendingOnly = false,
+        [FromQuery] decimal? minAmount = null, [FromQuery] decimal? maxAmount = null,
+        [FromQuery] bool minAmountExclusive = false, [FromQuery] bool maxAmountExclusive = false)
     {
         if (!TryGetUserId(out var userId))
         {
@@ -89,7 +93,7 @@ public sealed class TransactionsController(
                 categoryId,
                 uncategorizedOnly,
                 description,
-                cancellationToken, budgetInclusion, currency, spendingOnly);
+                cancellationToken, budgetInclusion, currency, spendingOnly, minAmount, maxAmount, minAmountExclusive, maxAmountExclusive);
             logger.LogInformation(
                 "User {UserId} exported {TransactionCount} visible transactions " +
                 "from household {HouseholdId}",

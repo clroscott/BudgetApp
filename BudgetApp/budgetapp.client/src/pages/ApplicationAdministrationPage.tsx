@@ -18,6 +18,7 @@ import { usePageLoad } from './usePageLoad'
 const labels: Record<AdministrativeAction, string> = {
   PasswordResetEmail: 'Send password-reset email', MfaRecoveryEmail: 'Send MFA-recovery email', RevokeSessions: 'Revoke sessions',
   GrantOwnerAccess: 'Grant installation-owner access', GrantSupportAccess: 'Grant support-administrator access', RemoveAdministratorAccess: 'Remove administrator access',
+  EnableLocalAi: 'Turn local AI on', DisableLocalAi: 'Turn local AI off',
 }
 export function ApplicationAdministrationPage() {
   const { user } = useAuth()

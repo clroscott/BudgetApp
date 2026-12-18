@@ -47,6 +47,10 @@ export interface TransactionQuery {
   budgetInclusion?: string
   currency?: string
   spendingOnly?: boolean
+  minAmount?: string
+  maxAmount?: string
+  minAmountExclusive?: boolean
+  maxAmountExclusive?: boolean
 }
 
 export interface UpdateTransactionRequest {

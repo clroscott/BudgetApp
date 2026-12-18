@@ -1357,6 +1357,15 @@ namespace BudgetApp.Infrastructure.Data.Migrations
                     b.Property<int>("Id")
                         .HasColumnType("int");
 
+                    b.Property<bool?>("AiEnabled")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("AiSettingsVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
                     b.Property<bool>("BootstrapCompleted")
                         .HasColumnType("bit");
 
@@ -1368,6 +1377,7 @@ namespace BudgetApp.Infrastructure.Data.Migrations
                         new
                         {
                             Id = 1,
+                            AiSettingsVersion = "initial",
                             BootstrapCompleted = false
                         });
                 });

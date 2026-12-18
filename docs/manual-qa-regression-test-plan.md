@@ -2460,3 +2460,153 @@ applied to the disposable test database.
   loading/errors, focus, method selection, confirmation and navigation without
   clipped text, horizontal page overflow or hidden actions. Use a real disposable
   authenticator/passkey in addition to the automated virtual-device coverage.
+
+## Optional local AI column mapping (#21)
+
+Use disposable data only; never send a real bank file to this test.
+See [local AI mapping](local-ai-column-mapping.md)
+for endpoint/configuration details. Apply the AI-switch migration described below.
+
+- [ ] With AI saved off (or `Ai:Enabled=false` before any saved choice), verify ordinary CSV/Excel inspection, saved profiles,
+  manual mapping and staging without Ollama running. AI requests return a clear
+  disabled response; no provider/model connection occurs.
+- [ ] With explicitly enabled local AI, send synthetic headers to the mapping API
+  for a permitted account. Verify typed mapping, always-required confirmation,
+  no saved profile/import/transaction, no financial audit write and no-store headers.
+- [ ] Test household Viewer own personal account versus household/other personal
+  accounts, outsider/anonymous/unconfirmed users, archived account and permissions
+  revoked while inference is running. Status is application-admin/MFA only.
+- [ ] Test missing and ambiguous columns, combined amount versus split debit/credit,
+  balance columns, duplicate/oversize headers and header-embedded instructions.
+  A complete or well-formed mapping is never treated as authorization to save.
+- [ ] Stop Ollama, select a missing configured model, cancel an inference and exceed
+  rate/concurrency bounds. Error/timeout must leave normal inspection and staging
+  available, without an automatic retry or cloud fallback.
+- [ ] Verify no raw headers, prompts, model responses, sample rows or secrets appear
+  in application logs. Confirm the local-only service configuration before using
+  any real data.
+- [ ] On new-structure CSV and Excel files, confirm mapping is offered normally.
+  No AI request happens during account/file selection, inspection, sheet selection,
+  existing-profile use or a standard upload. Click Suggest mapping with AI once;
+  network payload contains account ID and column names, never row values/file bytes.
+- [ ] Edit an incomplete suggestion (including ambiguous dates), switch combined
+  versus debit/credit amounts and try balance/duplicate columns. Only valid choices
+  can be copied. Source preview uses original row numbers and is clearly raw, not
+  parsed. Check localized date/number formats and refunds after ordinary staging.
+- [ ] Change manual fields while inference runs. The reply never overwrites them.
+  Use these mappings changes only five core fields; profile name, categories,
+  default account, amount signs and date/decimal formats remain intact. No profile,
+  import or official transaction exists until its ordinary explicit action.
+- [ ] Cancel pending AI, discard a finished proposal, navigate away, change file,
+  account, worksheet, household and signed-in user. Late results cannot appear in
+  the new context. Manual fields and unsaved-change protection still work. After
+  a failed/cancelled suggestion, save a manually mapped disposable import normally.
+- [ ] With AI off/Ollama stopped, model missing, timeout and request limits reached,
+  verify short local feedback, no background retry/cloud fallback, and no disabled
+  manual controls. Existing Viewer/profile-save restrictions remain unchanged.
+- [ ] Open Application administration → Local AI with and without application-admin
+  MFA access. Off means installation was not checked, not model missing. Refresh
+  while unavailable; stale status is labelled. A denied read removes old status;
+  changing user cannot reveal the prior user's late result.
+- [ ] At 320/390 px and 200% zoom, use keyboard/screen reader for Suggest, Cancel,
+  warning expansion, editing and acceptance. Preview scrolls within its region,
+  columns do not bleed, focus returns to manual Date on acceptance, and all actions
+  remain reachable. Complete this human check and run the new/full frontend tests
+  outside the sandbox before merge; automated UI execution is not yet verified.
+
+### Installation AI on/off control
+
+Apply `20261017203000_AddLocalAiSwitch` only to a backed-up disposable database for
+verification. The nullable initial setting preserves `Ai:Enabled` until first saved.
+
+- [ ] As support administrator and installation owner signed in with MFA, open
+  Application administration → Local AI. Turn on, then off using password, fresh
+  MFA, a non-sensitive reason and explicit confirmation. Preparing or entering a
+  code alone never changes the setting. Try email, authenticator and passkey proof.
+- [ ] Restart the backend and read from a second backend process sharing the test
+  database. The saved choice persists without a settings cache. Normal mapping and
+  imports remain usable when off. No official transactions, household activity,
+  user/security-stamp changes or notification emails result from the switch.
+- [ ] Check private audit actor/action/reason/outcome/operation ID. Replay a completed
+  operation after a later opposite change: it returns its recorded result without
+  applying the old choice again. Lost-response UI blocks new writes and offers
+  recorded-result lookup. Never use real email during development verification.
+- [ ] Verify anonymous, ordinary/household administrators and password-only operator
+  sessions cannot read settings or prepare/complete changes. Test missing CSRF,
+  wrong password/proof, expired or changed method, action/reason/version tampering,
+  revoked administrator grant and a request targeting another user's ID.
+- [ ] Two admins load the same version. After one saves, the other's old operation
+  fails with a conflict and cannot overwrite the new choice. Refresh, cancel the
+  stale form and explicitly start again. No mutation automatically retries.
+- [ ] Stop Ollama while AI is on. Model status fails independently; Turn AI off
+  remains usable. Confirm off even with an invalid model setting. Invalid settings
+  prevent enabling with clear guidance, not leaked provider details.
+- [ ] Set `Ai:ForceDisabled=true` on test hosts and restart: even a saved on choice
+  is effectively off. UI cannot override this block but can save off. After the
+  first saved choice, changing `Ai:Enabled` is only a default and does not replace it.
+- [ ] Disable during a slow suggestion, then also try off→on before it completes.
+  Old replies are discarded in both cases; new requests while off never reach the
+  provider. Ollama itself may still finish already-running computation.
+- [ ] Keyboard/mobile/zoom: controls, reasons, MFA, confirmation and errors fit;
+  cancelling clears credentials, changing user drops late results, and accidental
+  navigation is guarded. Do not call this merge-ready until affected/full backend
+  and frontend tests, migration/model checks and this human QA have been run.
+
+### Transactions: separate AI search and regular signed-amount filters
+
+Use disposable transactions and a locally installed model. See
+[AI transaction search](local-ai-transaction-search.md). Apply the admin-switch
+migration to the disposable database first. No additional search migration exists.
+
+- [ ] Regular search remains fully usable with AI off/Ollama stopped. Set signed
+  min/max limits with ≥/> and ≤/<. Compare `50`, `50.0001`, negative refunds and equal
+  inclusive bounds. Reject empty/reversed ranges, too much precision and strict
+  limits without amounts. No rounding or currency conversion is introduced.
+- [ ] Seed more than 100 matches and another member's private transaction. Reconcile
+  page counts, exact per-currency totals, export and saved filters across inclusive/
+  strict boundaries. Mixed currencies remain separate, private rows stay invisible,
+  and amount changes break an annual-report reconciliation until original filters
+  are restored. Test URL paste, reload, Back/Forward and page changes.
+- [ ] Select CAD in regular controls. Ask “Groceries over $50 last month.” No request
+  occurs while typing. Preview resolves to the previous calendar month in household
+  time, correct category and strict `> 50`, without an extra Groceries-description
+  condition. Results do not change until Use these filters is clicked.
+- [ ] Accept: regular date/category/description/amount controls and URL update, page
+  resets to one, and the same list/totals/export show matching records. Account,
+  budget inclusion, currency and Spending only remain unchanged. Edit/reset those
+  regular filters afterward; no hidden second search is active. The AI prompt itself
+  is not saved, but ordinary description filters can appear in URL/history/presets.
+- [ ] Test “exactly -50.0001 on October 1, 2026,” ambiguous categories, unclear dates,
+  a missing currency for amount searches, OR/fiscal/grouping requests and requests
+  to edit/delete/share records. Unsupported or ambiguous requests must not silently
+  become broader searches. AI can be wrong; confirm the displayed proposal.
+- [ ] Ask “over $1,000 last month” and compare the preview with regular `> 1000`.
+  It must never become `> 1`. Try signed/four-decimal grouped amounts, “over 50 and
+  more than 100,” and inclusive/strict duplicate endpoints. Malformed `1,50`, `1k`,
+  `1 000`, excessive precision, negated comparisons and contradictory ranges give
+  nearby guidance, without a model call or a partial search.
+- [ ] Ask `description contains "over 50 last month"`, then add `and over 1000
+  this month` outside the quotes. Quoted text stays a description, while outside
+  filters remain checked. Unclosed quotes give a short correction message.
+- [ ] Use duplicate subcategory names under different parents: the preview shows
+  the full path. Check its retained account name, budget inclusion, currency and
+  transaction type. Asking for Income with Spending only selected explains the
+  conflict and blocks acceptance until the regular control is changed and a new
+  preview is requested. Unmentioned date/category/description/amount filters clear
+  on acceptance; retained restrictions never change implicitly.
+- [ ] In admin → Local AI, expand What AI can access. The explanation includes
+  typed search text, category metadata, currency and reference date, distinguishes
+  those from existing transaction rows, and says the local model is on the app
+  server. Do not enter secrets into the request or use real financial data for QA.
+- [ ] Cancel or discard; decline the unsaved-edit navigation warning on acceptance.
+  Both the edit and preview remain. Change manual filters, household, role, signed-in
+  user or route during inference. Old results cannot appear/apply in the new context.
+- [ ] Disable AI during a slow request (also off→on), revoke view permission or change
+  categories. Late proposals are discarded. Try timeout, busy, rate limits, malformed
+  replies and stopped model. Short feedback stays beside the AI bar; regular inputs
+  remain usable. No automatic retry or financial write is performed.
+- [ ] Network/model payload contains only request/category metadata/date/currency,
+  never transactions, account details or private notes. Test 320/390 px, keyboard,
+  screen reader and 200% zoom: all amount operators, preview details and buttons are
+  reachable without bleeding columns or page-wide overflow. Retest transactions
+  tutorials and unsaved corrections. Human acceptance remains unchecked.

@@ -1,7 +1,7 @@
 import { apiGet, apiPost } from '../api/apiClient'
 import type { MfaMethod, VerificationChallenge, VerificationProof } from '../auth/loginVerificationApi'
 
-export type AdministrativeAction = 'PasswordResetEmail' | 'MfaRecoveryEmail' | 'RevokeSessions' | 'GrantOwnerAccess' | 'GrantSupportAccess' | 'RemoveAdministratorAccess'
+export type AdministrativeAction = 'PasswordResetEmail' | 'MfaRecoveryEmail' | 'RevokeSessions' | 'GrantOwnerAccess' | 'GrantSupportAccess' | 'RemoveAdministratorAccess' | 'EnableLocalAi' | 'DisableLocalAi'
 export type AdministratorRole = 'InstallationOwner' | 'SupportAdministrator'
 export interface AdministrativeAccount {
   id: string; displayName: string; email: string; emailConfirmed: boolean; mfaEnabled: boolean

@@ -48,6 +48,8 @@ function page(loader: () => Promise<Record<string, unknown>>, exportName: string
 }
 
 export const appPages: AppPageDefinition[] = [
+  { id: 'local-ai-administration', path: '/admin/ai', label: 'Local AI', access: 'account',
+    component: page(() => import('../pages/LocalAiAdministrationPage'), 'LocalAiAdministrationPage') },
   { id: 'administrative-mfa', path: '/admin/mfa', label: 'MFA support', access: 'account',
     component: page(() => import('../pages/AdministrativeMfaPage'), 'AdministrativeMfaPage') },
   { id: 'application-users', path: '/admin/users', label: 'Application users', access: 'account',

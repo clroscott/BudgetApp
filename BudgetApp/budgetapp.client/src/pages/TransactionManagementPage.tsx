@@ -21,6 +21,8 @@ import { useReadTutorialPage } from '../tutorials/readTutorialState'
 import { useTransactionTutorialPage, transactionTutorialKey } from '../tutorials/transactionTutorialState'
 import { TutorialContext } from '../tutorials/tutorialContext'
 import { ApiError } from '../api/apiClient'
+import { AuthContext } from '../auth/authContext'
+import { AiTransactionSearchBar } from '../ai/AiTransactionSearchBar'
 import { useUnsavedChangesGuard } from '../routing/useUnsavedChangesGuard'
 import { annualReportReturnLink, transactionFilterKey } from '../transactions/reportContext'
 import {
@@ -77,6 +79,7 @@ function formatAmount(amount: number, currency: string) {
 }
 
 export function TransactionManagementPage() {
+  const userId = useContext(AuthContext)?.user?.id
   const { search, navigate, confirmNavigation } = useRouter()
   const { currentHousehold } = useHouseholds()
   const location = useMemo(() => readTransactionLocation(search), [search])
@@ -126,6 +129,7 @@ export function TransactionManagementPage() {
   const [loadedLookups, setLoadedLookups] = useState<string | null>(null)
   const [lookupErrors, setLookupErrors] = useState<string[]>([])
   const [lookupGeneration, setLookupGeneration] = useState(0)
+  const regularDateFilter = useRef<HTMLSelectElement | null>(null)
 
   useEffect(() => {
     // Only accepted URL changes reach this effect. Typing a draft filter never
@@ -516,7 +520,7 @@ export function TransactionManagementPage() {
             </label>
             <label>
               <span>Date filter</span>
-              <select data-tutorial-id="transaction-tour-date-mode" value={filters.dateMode} onChange={event =>
+              <select ref={regularDateFilter} data-tutorial-id="transaction-tour-date-mode" value={filters.dateMode} onChange={event =>
                 setFilters({ ...filters, dateMode: event.target.value as DateFilterMode })}>
                 <option value="pastDays">Past X days</option>
                 <option value="specificDate">Specific date</option>
@@ -620,7 +624,19 @@ export function TransactionManagementPage() {
                 setFilters({ ...filters, description: event.target.value })}
                 placeholder="Merchant or description" />
             </label>
+            {(['min', 'max'] as const).map(bound => <div className="transaction-amount-filter" key={bound}>
+              <label><span>{bound === 'min' ? 'Minimum signed amount' : 'Maximum signed amount'}</span>
+                <input inputMode="decimal" maxLength={20} value={filters[`${bound}Amount`] ?? ''} placeholder="No limit"
+                  onChange={event => setFilters({ ...filters, [`${bound}Amount`]: event.target.value,
+                    [`${bound}AmountExclusive`]: event.target.value ? filters[`${bound}AmountExclusive`] : false })} /></label>
+              <label><span>{bound === 'min' ? 'Lower limit' : 'Upper limit'}</span><select disabled={!filters[`${bound}Amount`]}
+                value={filters[`${bound}AmountExclusive`] ? 'strict' : 'inclusive'} onChange={event => setFilters({ ...filters, [`${bound}AmountExclusive`]: event.target.value === 'strict' })}>
+                <option value="inclusive">{bound === 'min' ? 'At least (≥)' : 'At most (≤)'}</option>
+                <option value="strict">{bound === 'min' ? 'More than (>)' : 'Less than (<)'}</option>
+              </select></label>
+            </div>)}
           </div>
+          <p className="field-help">Amount limits use signed values as shown, in each transaction’s currency. No conversion. Select a currency to compare like amounts.</p>
           <div className="transaction-filter-actions">
             <button data-tutorial-id="transaction-tour-apply" className="primary-button" type="submit" disabled={isLoading}>
               {isLoading ? 'Searching...' : 'Apply filters'}
@@ -635,6 +651,15 @@ export function TransactionManagementPage() {
             </button>
           </div>
         </form>
+
+        <AiTransactionSearchBar key={JSON.stringify([userId, currentHousehold.id, currentHousehold.role, search, filters])}
+          householdId={currentHousehold.id} filters={filters} categories={categories} accounts={accounts}
+          disabled={isLoading || isSaving || loadedLookups !== lookupContext || presetNeedsCorrection || Boolean(uncertainId)}
+          onApply={next => {
+            const applied = applySavedFilters(next, true)
+            if (applied) regularDateFilter.current?.focus()
+            return applied
+          }} />
 
         <section className="transaction-active-filters" data-tutorial-id="transaction-tour-active" aria-label={reportContext ? 'Active report filters' : 'Active transaction filters'}>
           <h2>Active filters</h2>
@@ -661,6 +686,8 @@ export function TransactionManagementPage() {
             </dd></div>}
             {appliedQuery.categoryType && <div><dt>Category type</dt><dd>{appliedQuery.categoryType}</dd></div>}
             {appliedQuery.description && <div><dt>Description contains</dt><dd>{appliedQuery.description}</dd></div>}
+            {appliedQuery.minAmount !== undefined && <div><dt>Signed amount lower limit</dt><dd>{appliedQuery.minAmountExclusive ? '>' : '≥'} {appliedQuery.minAmount}</dd></div>}
+            {appliedQuery.maxAmount !== undefined && <div><dt>Signed amount upper limit</dt><dd>{appliedQuery.maxAmountExclusive ? '<' : '≤'} {appliedQuery.maxAmount}</dd></div>}
           </dl>
           {pendingFilterChanges && <p role="status">
             Filter edits are not applied yet. Results and export still use the active filters.

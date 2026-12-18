@@ -12,5 +12,9 @@ export function buildTransactionParameters(query: TransactionQuery): URLSearchPa
   if (query.categoryId) parameters.set('categoryId', query.categoryId)
   if (query.uncategorizedOnly) parameters.set('uncategorizedOnly', 'true')
   if (query.description) parameters.set('description', query.description)
+  if (query.minAmount !== undefined) parameters.set('minAmount', query.minAmount)
+  if (query.maxAmount !== undefined) parameters.set('maxAmount', query.maxAmount)
+  if (query.minAmountExclusive) parameters.set('minAmountExclusive', 'true')
+  if (query.maxAmountExclusive) parameters.set('maxAmountExclusive', 'true')
   return parameters
 }

@@ -6,6 +6,7 @@ using BudgetApp.Application.Authentication;
 using BudgetApp.Application.Email;
 using BudgetApp.Infrastructure.Data;
 using BudgetApp.Infrastructure.Identity;
+using BudgetApp.Infrastructure.Ai;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -13,7 +14,7 @@ namespace BudgetApp.Infrastructure.Administration;
 
 public sealed class ApplicationAdministrationService(BudgetAppDbContext db, UserManager<ApplicationUser> users,
     LoginVerificationService verification, ApplicationAdministratorAccess access, EmailTemplateFactory templates,
-    EmailDispatchService email, TimeProvider clock)
+    EmailDispatchService email, TimeProvider clock, LocalAiSettingsService aiSettings)
 {
     public const string PasswordReset = "PasswordResetEmail";
     public const string MfaRecovery = "MfaRecoveryEmail";
@@ -21,6 +22,9 @@ public sealed class ApplicationAdministrationService(BudgetAppDbContext db, User
     public const string GrantOwner = "GrantOwnerAccess";
     public const string GrantSupport = "GrantSupportAccess";
     public const string RemoveAdministrator = "RemoveAdministratorAccess";
+    public const string EnableAi = "EnableLocalAi";
+    public const string DisableAi = "DisableLocalAi";
+    public static bool IsAiAction(string action) => action is EnableAi or DisableAi;
     public static bool IsGrantAction(string action) => action is GrantOwner or GrantSupport or RemoveAdministrator;
     public static readonly TimeSpan RecoveryLifetime = TimeSpan.FromMinutes(15);
     private const string RecoveryProvider = "BudgetApp.OperatorRecovery";
@@ -139,6 +143,7 @@ public sealed class ApplicationAdministrationService(BudgetAppDbContext db, User
     {
         Validate(request);
         if (IsGrantAction(request.Action) && !await access.IsOwnerAsync(actorId, ct)) throw new AdministrationException(403, "Only installation owners can manage administrator access.");
+        if (IsAiAction(request.Action)) await RequireTargetAsync(actorId, await db.Users.AsNoTracking().SingleOrDefaultAsync(x => x.Id == actorId, ct), request, ct);
         return await verification.ResendAsync(actorId, challengeId, VerificationPurpose.Administration, ct, Context(request));
     }
 
@@ -188,7 +193,16 @@ public sealed class ApplicationAdministrationService(BudgetAppDbContext db, User
                 await db.SaveChangesAsync(ct); await tx.CommitAsync(ct);
                 throw new AdministrationException(429, "Wait at least one minute before requesting another email for this account.");
             }
-            if (IsGrantAction(request.Action))
+            if (IsAiAction(request.Action))
+            {
+                // The installation state was locked before the actor above. Switch
+                // and private audit commit atomically; no email or user mutation.
+                var state = await db.ApplicationAdministrationStates.SingleAsync(x => x.Id == 1, ct);
+                state.AiEnabled = request.Action == EnableAi;
+                state.AiSettingsVersion = Guid.NewGuid().ToString("N");
+                audit.Outcome = "Succeeded";
+            }
+            else if (IsGrantAction(request.Action))
             {
                 var grant = await db.ApplicationAdministratorGrants.SingleOrDefaultAsync(x => x.UserId == target!.Id, ct);
                 if (request.Action == RemoveAdministrator) db.ApplicationAdministratorGrants.Remove(grant!);
@@ -231,6 +245,7 @@ public sealed class ApplicationAdministrationService(BudgetAppDbContext db, User
             db.AdministrativeAuditEvents.Add(audit);
             await db.SaveChangesAsync(ct); await tx.CommitAsync(ct);
         }
+        if (IsAiAction(request.Action)) return Result(audit);
         // External SMTP runs only after the operation ledger is committed. A lost
         // response remains PendingDelivery; callers must read, never blindly replay.
         var delivered = await email.SendAsync(message!, ct);
@@ -290,6 +305,13 @@ public sealed class ApplicationAdministrationService(BudgetAppDbContext db, User
     private async Task<ApplicationUser> RequireTargetAsync(Guid actorId, ApplicationUser? target, AdministrativeActionRequest request, CancellationToken ct)
     {
         if (target is null) throw new AdministrationException(404, "Account not found.");
+        if (IsAiAction(request.Action))
+        {
+            if (target.Id != actorId || request.TargetUserId != actorId || !await access.IsDesignatedAsync(actorId, ct))
+                throw new AdministrationException(403, "Application administrators may change installation AI settings only as themselves.");
+            await aiSettings.RequireChangeAsync(request.Action == EnableAi, request.Version, ct);
+            return target;
+        }
         if (IsGrantAction(request.Action))
         {
             if (!await access.IsOwnerAsync(actorId, ct)) throw new AdministrationException(403, "Only installation owners can manage application-administrator access.");
@@ -318,7 +340,7 @@ public sealed class ApplicationAdministrationService(BudgetAppDbContext db, User
     private static void Validate(AdministrativeActionRequest request)
     {
         if (request.OperationId == Guid.Empty || request.TargetUserId == Guid.Empty ||
-            request.Action is not (PasswordReset or MfaRecovery or RevokeSessions or GrantOwner or GrantSupport or RemoveAdministrator) ||
+            request.Action is not (PasswordReset or MfaRecovery or RevokeSessions or GrantOwner or GrantSupport or RemoveAdministrator or EnableAi or DisableAi) ||
             request.VerificationMethod is not (null or "Email" or "Authenticator" or "Passkey") ||
             request.Reason.Trim().Length is < 5 or > 500) throw new AdministrationException(400, "Choose a supported action and give a reason (5–500 characters).");
     }
@@ -343,6 +365,7 @@ public sealed class ApplicationAdministrationService(BudgetAppDbContext db, User
     public static AdministrativeActionResult Result(AdministrativeAuditEvent e) => new(e.Id, e.Outcome, e.Outcome switch {
         "EmailSent" => "Email sent to the account's current verified address. The user must complete the recovery steps; no password or MFA setting was changed by sending it.",
         "Succeeded" when e.Action == "MfaRecoveryCompleted" => "The user completed email MFA recovery. Old recovery codes and sessions were replaced; email MFA stays on.",
+        "Succeeded" when IsAiAction(e.Action) => $"AI suggestions turned {(e.Action == EnableAi ? "on" : "off")} for this installation and privately audited. Manual mapping and financial data are unchanged.",
         "Succeeded" when IsGrantAction(e.Action) || e.Action == "BootstrapOwner" => "Application-administrator access updated and recorded. The affected account must sign in again with MFA. Household permissions and financial data are unchanged.",
         "Succeeded" => "Sessions revoked. Financial data and MFA settings are unchanged.",
         "SucceededNoticeFailed" when IsGrantAction(e.Action) || e.Action == "BootstrapOwner" => "Administrator access updated and recorded, but the notification email failed. Do not repeat the access change; notify the affected person separately.",

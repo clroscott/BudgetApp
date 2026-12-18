@@ -17,7 +17,8 @@ public interface ITransactionRepository
         int skip,
         int take,
         CancellationToken cancellationToken,
-        string? budgetInclusion = null, string? currency = null, bool spendingOnly = false);
+        string? budgetInclusion = null, string? currency = null, bool spendingOnly = false,
+        decimal? minAmount = null, decimal? maxAmount = null, bool minAmountExclusive = false, bool maxAmountExclusive = false);
 
     Task<IReadOnlyList<TransactionExportRecord>> ListVisibleForExportAsync(
         Guid householdId,

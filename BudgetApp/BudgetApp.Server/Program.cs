@@ -65,6 +65,7 @@ try
     builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme)
         .AddIdentityCookies();
     MfaPasskeyConfiguration.Register(builder.Services, builder.Configuration);
+    LocalAiConfiguration.Register(builder.Services, builder.Configuration);
     builder.Services.Configure<CookieAuthenticationOptions>(IdentityConstants.TwoFactorUserIdScheme, options =>
     {
         options.Cookie.Name = "__Host-BudgetApp.Verification";
@@ -173,6 +174,15 @@ try
         var authenticationPermitLimit =
             builder.Configuration.GetValue<int?>(
                 "AuthenticationRateLimit:PermitLimit") ?? 10;
+        options.AddPolicy("aiMapping", context =>
+            RateLimitPartition.GetFixedWindowLimiter(
+                context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ??
+                    context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = Math.Clamp(builder.Configuration.GetValue<int?>("AiRateLimit:PermitLimit") ?? 6, 1, 1000),
+                    Window = TimeSpan.FromMinutes(1), QueueLimit = 0, AutoReplenishment = true
+                }));
         options.AddPolicy("authentication", context =>
             RateLimitPartition.GetFixedWindowLimiter(
                 context.Connection.RemoteIpAddress?.ToString() ?? "unknown",

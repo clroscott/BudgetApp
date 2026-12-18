@@ -23,11 +23,12 @@ internal sealed class TransactionRepository(BudgetAppDbContext dbContext)
         int skip,
         int take,
         CancellationToken cancellationToken,
-        string? budgetInclusion = null, string? currency = null, bool spendingOnly = false)
+        string? budgetInclusion = null, string? currency = null, bool spendingOnly = false,
+        decimal? minAmount = null, decimal? maxAmount = null, bool minAmountExclusive = false, bool maxAmountExclusive = false)
     {
         var filtered = VisibleTransactionQuery.Create(dbContext, householdId, userId,
             accountId, fromDate, toDate, categoryType, categoryId, uncategorizedOnly,
-            descriptionSearch, budgetInclusion, currency, spendingOnly);
+            descriptionSearch, budgetInclusion, currency, spendingOnly, minAmount, maxAmount, minAmountExclusive, maxAmountExclusive);
 
         var query =
             from row in filtered.OrderByDescending(row => row.Transaction.TransactionDate)
@@ -104,6 +105,8 @@ internal sealed class TransactionRepository(BudgetAppDbContext dbContext)
                   (!criteria.AccountId.HasValue ||
                       (account.Scope == AccountScope.Household || account.OwnerUserId == userId) && transaction.AccountId == criteria.AccountId.Value) &&
                   (criteria.Currency == null || account.Currency == criteria.Currency) &&
+                  (!criteria.MinAmount.HasValue || (criteria.MinAmountExclusive ? transaction.Amount > criteria.MinAmount.Value : transaction.Amount >= criteria.MinAmount.Value)) &&
+                  (!criteria.MaxAmount.HasValue || (criteria.MaxAmountExclusive ? transaction.Amount < criteria.MaxAmount.Value : transaction.Amount <= criteria.MaxAmount.Value)) &&
                   (!criteria.SpendingOnly || category != null && category.Type == CategoryType.Expense ||
                    category == null && transaction.Amount > 0) &&
                   (criteria.BudgetInclusion == null ||

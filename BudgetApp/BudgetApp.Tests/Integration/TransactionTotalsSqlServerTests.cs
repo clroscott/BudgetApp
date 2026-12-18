@@ -27,12 +27,13 @@ public sealed class TransactionTotalsSqlServerTests
         var repository = scope.ServiceProvider.GetRequiredService<ITransactionRepository>();
         var result = await repository.ListVisibleAsync(Guid.NewGuid(), Guid.NewGuid(), null,
             new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31), null, Guid.NewGuid(), false,
-            null, 100, 100, CancellationToken.None, "Personal", "CAD", true);
+            null, 100, 100, CancellationToken.None, "Personal", "CAD", true, minAmount: 50.0001m, minAmountExclusive: true);
 
         Assert.Empty(result.Items);
         Assert.Empty(result.TotalsByCurrency);
         var aggregate = Assert.Single(capture.Commands, sql => sql.Contains("GROUP BY", StringComparison.Ordinal));
         Assert.Contains("SUM(", aggregate);
+        Assert.Contains("[Amount] >", aggregate);
         Assert.Contains("IsVoided", aggregate);
         Assert.Contains("IsExcludedFromBudget", aggregate);
         Assert.Contains("PersonalBudgetInclusions", aggregate);

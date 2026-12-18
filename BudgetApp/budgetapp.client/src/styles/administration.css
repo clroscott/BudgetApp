@@ -155,6 +155,10 @@
   text-decoration: none;
 }
 
+.local-ai-switch form { display: grid; gap: 0.65rem; max-width: 42rem; min-width: 0; }
+.local-ai-switch :is(input, textarea, select) { width: 100%; min-width: 0; box-sizing: border-box; }
+.local-ai-switch .notice-card { overflow-wrap: anywhere; }
+
 @media (max-width: 55rem) {
   .admin-user-details {
     grid-template-columns: repeat(2, minmax(0, 1fr));
