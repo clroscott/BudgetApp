@@ -211,6 +211,53 @@ On 2026-09-30:
 
 Dependency results are time-sensitive. CI and GitHub alerts must remain enabled.
 
+### PR #290 merge-blocker review
+
+This focused follow-up reviews the failing npm audit and three CodeQL results on
+`427fa1e`. It is not a new public-hosting approval or a complete repository audit.
+
+- **Dependency audit — confirmed:** the locked Vite 8.3.4, undici 8.12.1 and
+  semver 7.8.5 had published advisories. Vite's critical advisory concerns an
+  explicitly network-exposed development server; this does not by itself prove
+  the published production application is exposed. Updated within existing major
+  versions to Vite 8.4.4, undici 8.14.1 and semver 7.8.6, including Vite's resolved
+  Rolldown dependency. A clean `npm ci --ignore-scripts` and the unchanged CI
+  `npm audit --audit-level=high` both reported zero npm vulnerabilities. No forced
+  audit fix, weakened severity threshold or dev-dependency omission was used.
+- **User-controlled verification bypass — not reproduced:** the trace follows
+  `UseRecoveryCode`, which selects a separately verified recovery alternative;
+  neither branch granted access without successful proof. Replaced intertwined
+  request-flag conditions with an explicit closed server-owned proof-kind resolver.
+  Unknown challenge methods now fail closed, including recovery requests. Added
+  tests showing that a valid TOTP cannot authenticate as a recovery code, a saved
+  recovery code cannot authenticate as a normal factor, failed choices do not
+  consume another factor, and successful recovery remains single-use. Existing
+  account, challenge, purpose/context, stamp, expiry and lockout checks remain.
+- **Cleartext sensitive storage — reported source is an action identifier:** the
+  SARIF trace starts at the enum constant `VerificationPurpose.ChangePassword` and
+  ends at the failure log's purpose field, not a password or submitted proof. The
+  failure log now carries only the user ID. Added a failed-password-change test
+  proving that old/new passwords, submitted proof and the authenticator manual key
+  do not appear in the service's captured log messages or stored MFA token values.
+  No password/proof encryption or hashing protections were removed or replaced.
+- **Audit log forging — hardening of an existing allowlist:** the original method
+  action/type allowlist already rejected arbitrary request values, but accepted
+  request strings were still interpolated into the audit label. Method/action
+  commands are now canonicalized to server literals before mutation, notifications
+  or auditing. CRLF-injected labels are rejected without consuming the valid proof;
+  the subsequent intended action still succeeds with its normal stable audit label.
+
+The patch adds seven MFA regression cases and requires full backend/client tests,
+build/lint, and fresh remote CodeQL/security CI before merge. No CodeQL query,
+workflow, alert disposition, MFA factor requirement or authorization rule is
+disabled. Human MFA/browser checks remain separate in the manual QA plan. Existing
+non-npm dependency alerts and the launch gates above still need their own review;
+zero npm audit results are not a claim that every project dependency is safe.
+
+References: [Vite advisory](https://github.com/advisories/GHSA-p4f5-76q4-ffq7),
+[semver advisory](https://github.com/advisories/GHSA-rfgr-cjwv-66j6), and
+[PR #290 security checks](https://github.com/clroscott/BudgetApp/pull/290/checks).
+
 ## Pre-Internet approval checklist
 
 - [ ] Email confirmation is implemented and required where email ownership grants access.

@@ -108,8 +108,11 @@ public sealed partial class LoginVerificationService
 
     public async Task<ApplicationUser> ChangeMethodAsync(Guid id, string password, VerificationProof proof, string action, string method, string? credentialId, CancellationToken ct, string? name = null)
     {
-        if (action is not ("Prefer" or "Remove" or "AddEmail" or "Rename") || method is not ("Email" or "Authenticator" or "Passkey") ||
-            action == "Rename" && (method != "Passkey" || string.IsNullOrWhiteSpace(name) || name.Trim().Length > 80)) throw Unavailable();
+        // Canonical server-owned commands, not request strings, reach mutations,
+        // notifications and audit logs. Unknown values fail before proof consumption.
+        action = action switch { "Prefer" => "Prefer", "Remove" => "Remove", "AddEmail" => "AddEmail", "Rename" => "Rename", _ => throw Unavailable() };
+        method = method switch { "Email" => "Email", "Authenticator" => "Authenticator", "Passkey" => "Passkey", _ => throw Unavailable() };
+        if (action == "Rename" && (method != "Passkey" || string.IsNullOrWhiteSpace(name) || name.Trim().Length > 80)) throw Unavailable();
         ApplicationUser user; bool authorized;
         await using (var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct))
         {

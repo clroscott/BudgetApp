@@ -227,26 +227,35 @@ public sealed partial class LoginVerificationService(
         var limits = await GetLimits(user.Id, ct);
         CheckLimits(limits, now, sending: false);
         var correct = false;
-        if (proof.UseRecoveryCode && purpose != VerificationPurpose.Enable)
+        // The client may request the recovery alternative, never skip proof. Route
+        // only through a server-owned, closed set; every branch verifies its factor.
+        switch (SelectProofKind(state!.Method, proof.UseRecoveryCode, purpose))
         {
-            var recovery = await TokenAsync(user.Id, Recovery, ct);
-            var hashes = Read<string[]>(recovery?.Value) ?? [];
-            var hash = HashRecovery(proof.Code);
-            correct = hashes.Any(item => FixedEquals(item, hash));
-            if (correct) recovery!.Value = JsonSerializer.Serialize(hashes.Where(item => !FixedEquals(item, hash)).ToArray());
-        }
-        else if (!proof.UseRecoveryCode && state!.Method == "Authenticator")
-            correct = await ConsumeAuthenticatorAsync(user, proof.Code, ct);
-        else if (!proof.UseRecoveryCode && state!.Method == "Passkey" && http is not null && state.AssertionState is not null && proof.CredentialJson is { Length: <= 20000 })
-        {
-            var result = await passkeys.PerformAssertionAsync(new() { HttpContext = http, CredentialJson = proof.CredentialJson, AssertionState = state.AssertionState });
-            correct = result.Succeeded && result.User.Id == user.Id && result.Passkey.IsUserVerified;
-            if (correct) Ensure(await users.AddOrUpdatePasskeyAsync(user, result.Passkey!));
-        }
-        else if (!proof.UseRecoveryCode && state!.Method == "Email" && state.Delivered && now < state.CodeExpiresAt)
-        {
-            try { correct = FixedEquals(protector.Unprotect(state.ProtectedCode), proof.Code.Trim()); }
-            catch (CryptographicException) { /* Lost key ring: fail closed, recovery codes remain usable. */ }
+            case ProofKind.Recovery:
+                var recovery = await TokenAsync(user.Id, Recovery, ct);
+                var hashes = Read<string[]>(recovery?.Value) ?? [];
+                var hash = HashRecovery(proof.Code);
+                correct = hashes.Any(item => FixedEquals(item, hash));
+                if (correct) recovery!.Value = JsonSerializer.Serialize(hashes.Where(item => !FixedEquals(item, hash)).ToArray());
+                break;
+            case ProofKind.Authenticator:
+                correct = await ConsumeAuthenticatorAsync(user, proof.Code, ct);
+                break;
+            case ProofKind.Passkey:
+                if (http is not null && state.AssertionState is not null && proof.CredentialJson is { Length: <= 20000 })
+                {
+                    var result = await passkeys.PerformAssertionAsync(new() { HttpContext = http, CredentialJson = proof.CredentialJson, AssertionState = state.AssertionState });
+                    correct = result.Succeeded && result.User.Id == user.Id && result.Passkey.IsUserVerified;
+                    if (correct) Ensure(await users.AddOrUpdatePasskeyAsync(user, result.Passkey!));
+                }
+                break;
+            case ProofKind.Email:
+                if (state.Delivered && now < state.CodeExpiresAt)
+                {
+                    try { correct = FixedEquals(protector.Unprotect(state.ProtectedCode), proof.Code.Trim()); }
+                    catch (CryptographicException) { /* Lost key ring: fail closed, recovery codes remain usable. */ }
+                }
+                break;
         }
         if (correct)
         {
@@ -255,7 +264,8 @@ public sealed partial class LoginVerificationService(
             return true;
         }
         limits = limits with { Failures = limits.Failures + 1 };
-        logger.LogWarning("MFA verification rejected for user {UserId}, purpose {Purpose}", user.Id, purpose);
+        // No credentials, submitted proof, or action-labelled request data in logs.
+        logger.LogWarning("MFA verification rejected for user {UserId}", user.Id);
         await StoreAsync(user.Id, Limits, limits, ct);
         if (limits.Failures >= AttemptLimit)
         {
@@ -263,6 +273,19 @@ public sealed partial class LoginVerificationService(
             await RemoveChallengesAsync(user.Id, ct);
         }
         return false;
+    }
+
+    private enum ProofKind { Invalid, Email, Authenticator, Passkey, Recovery }
+    private static ProofKind SelectProofKind(string challengeMethod, bool recoveryRequested, VerificationPurpose purpose)
+    {
+        var primary = challengeMethod switch
+        {
+            "Email" => ProofKind.Email, "Authenticator" => ProofKind.Authenticator,
+            "Passkey" => ProofKind.Passkey, _ => ProofKind.Invalid
+        };
+        if (primary == ProofKind.Invalid) return ProofKind.Invalid;
+        if (!recoveryRequested) return primary;
+        return purpose == VerificationPurpose.Enable ? ProofKind.Invalid : ProofKind.Recovery;
     }
 
     private bool Valid(ApplicationUser? user, Challenge? state, Guid id, VerificationPurpose purpose) =>

@@ -2610,3 +2610,32 @@ migration to the disposable database first. No additional search migration exist
   screen reader and 200% zoom: all amount operators, preview details and buttons are
   reachable without bleeding columns or page-wide overflow. Retest transactions
   tutorials and unsaved corrections. Human acceptance remains unchecked.
+
+### MFA proof routing and audit-boundary regression (PR #290)
+
+Use disposable accounts, fake email and test authenticator/passkey credentials.
+Do not disable CI/security checks or enter real recovery secrets into logs/issues.
+
+- [ ] On an authenticator challenge, submit its valid current TOTP with recovery
+  mode selected: no sign-in occurs. Submit invalid recovery text: still no sign-in.
+  Switch back to the enrolled factor and intentionally submit the valid TOTP; it
+  succeeds, demonstrating no fallback and no accidental TOTP consumption.
+- [ ] Submit a real disposable recovery code in normal-factor mode: it fails and
+  does not consume that code. Explicitly select recovery and submit it: success.
+  Starting another challenge and replaying the consumed recovery code fails.
+- [ ] Verify email and real WebAuthn flows, wrong origins/accounts, missing user
+  verification, cross-purpose/context proofs, expired/replaced challenges, and
+  account-wide attempt limits still behave as documented. Recovery cannot enable
+  MFA without the enrollment proof or bypass privileged-action requirements.
+- [ ] Submit an unknown or CRLF-injected method/action using a disposable API test.
+  It is rejected without echoing the injected label, changing settings, creating a
+  forged audit event or consuming the intended valid proof. The normal action
+  subsequently records its expected canonical security-history label.
+- [ ] Reject a password-change MFA proof and inspect test service logs/token values:
+  no old/new password, submitted proof, authenticator secret/manual key or arbitrary
+  request label appears. Failure logs retain only the user ID; successful private
+  history remains useful. Never copy production secrets to perform this check.
+- [ ] Restore the client from the lockfile and run the unchanged high-severity audit,
+  client tests/build and Node 22/24 CI. Confirm that CodeQL and dependency/security
+  checks pass without suppression, dismissal or reduced audit coverage. Automated
+  evidence does not mark the browser/MFA acceptance items above as passed.

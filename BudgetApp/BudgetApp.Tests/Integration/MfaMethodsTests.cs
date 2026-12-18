@@ -1,7 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using BudgetApp.Application.Authentication;
 using BudgetApp.Application.Email;
 using BudgetApp.Infrastructure.Data;
@@ -11,6 +13,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 
 namespace BudgetApp.Tests.Integration;
 
@@ -231,15 +234,105 @@ public sealed class MfaMethodsTests
         Assert.Equal(previousEmails, h2.Messages.Count);
     }
 
+    [Fact]
+    public async Task RecoveryChoice_CannotSkipProofOrFallBackToAuthenticator()
+    {
+        using var h = new Harness(); using var client = h.Client(); var setup = await h.Enroll(client); h.Clock.Advance(31);
+        var challenge = await h.Pending(client); var validAppCode = h.Code(setup);
+        Assert.Equal(HttpStatusCode.BadRequest, (await h.Verify(client, challenge, validAppCode, recovery: true)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/auth/me")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await h.Verify(client, challenge, "invalid-recovery-proof", recovery: true)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/auth/me")).StatusCode);
+        (await h.Verify(client, challenge, validAppCode)).EnsureSuccessStatusCode();
+    }
+
+    [Fact]
+    public async Task RegularProofChoice_DoesNotAcceptOrConsumeARecoveryCode()
+    {
+        using var h = new Harness(); using var client = h.Client(); await h.Register(client);
+        var setup = await h.Setup(client); var enrollment = await h.Confirm(client, setup);
+        var challenge = await h.Pending(client); var recovery = enrollment.RecoveryCodes![0];
+        Assert.Equal(HttpStatusCode.BadRequest, (await h.Verify(client, challenge, recovery)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/auth/me")).StatusCode);
+        (await h.Verify(client, challenge, recovery, recovery: true)).EnsureSuccessStatusCode();
+        var next = await h.Pending(client);
+        Assert.Equal(HttpStatusCode.BadRequest, (await h.Verify(client, next, recovery, recovery: true)).StatusCode);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UnknownServerChallengeMethod_FailsClosedWithoutConsumingValidFactors(bool recovery)
+    {
+        using var h = new Harness(); using var client = h.Client(); await h.Register(client);
+        var setup = await h.Setup(client); var enrollment = await h.Confirm(client, setup); h.Clock.Advance(31);
+        var challenge = await h.Pending(client);
+        using (var scope = h.Host.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<BudgetAppDbContext>();
+            var token = await db.UserTokens.SingleAsync(x => x.Name == "Login");
+            var state = JsonNode.Parse(token.Value!)!; state["Method"] = "Unknown"; token.Value = state.ToJsonString();
+            await db.SaveChangesAsync();
+        }
+        var code = recovery ? enrollment.RecoveryCodes![0] : h.Code(setup);
+        Assert.Equal(HttpStatusCode.BadRequest, (await h.Verify(client, challenge, code, recovery)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/auth/me")).StatusCode);
+        (await h.Verify(client, await h.Pending(client), code, recovery)).EnsureSuccessStatusCode();
+    }
+
+    [Theory]
+    [InlineData("Prefer\r\nFORGED", "Authenticator")]
+    [InlineData("Prefer", "Email\r\nFORGED")]
+    public async Task UnrecognizedMethodCommands_CannotReachAuditLogsOrConsumeProof(string action, string method)
+    {
+        using var h = new Harness(); using var client = h.Client(); var setup = await h.Enroll(client); h.Clock.Advance(31);
+        var challenge = await h.Challenge(client); var proof = new VerificationProof(challenge.ChallengeId, h.Code(setup));
+        var rejected = await h.Post(client, "mfa/method", new { currentPassword = TestIdentity.Password, proof, action, method });
+        Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
+        Assert.DoesNotContain("FORGED", await rejected.Content.ReadAsStringAsync());
+        (await h.Post(client, "mfa/method", new { currentPassword = TestIdentity.Password, proof, action = "Prefer", method = "Authenticator" })).EnsureSuccessStatusCode();
+        var history = (await client.GetFromJsonAsync<Details>("/api/auth/mfa"))!.Events;
+        Assert.Contains(history, item => item.Action == "AuthenticatorPrefer");
+        Assert.DoesNotContain(history, item => item.Action.Contains("FORGED"));
+        Assert.DoesNotContain(h.Logs.Entries, message => message.Contains("FORGED"));
+    }
+
+    [Fact]
+    public async Task FailedSensitiveAction_LogsNeitherCredentialsProofNorRawPurpose()
+    {
+        using var h = new Harness(); using var client = h.Client(); var setup = await h.Enroll(client);
+        var begin = await h.Post(client, "verification/challenge", new { purpose = "ChangePassword", currentPassword = TestIdentity.Password });
+        begin.EnsureSuccessStatusCode(); var challenge = (await begin.Content.ReadFromJsonAsync<VerificationChallenge>())!;
+        const string invalidProof = "invalid-submitted-proof";
+        const string proposedPassword = "An unused replacement password 2026!";
+        Assert.Equal(HttpStatusCode.BadRequest, (await h.Post(client, "change-password", new {
+            currentPassword = TestIdentity.Password, newPassword = proposedPassword,
+            proof = new VerificationProof(challenge.ChallengeId, invalidProof)
+        })).StatusCode);
+        Assert.Contains(h.Logs.Entries, message => message.StartsWith("MFA verification rejected for user "));
+        using var scope = h.Host.Services.CreateScope();
+        var values = await scope.ServiceProvider.GetRequiredService<BudgetAppDbContext>().UserTokens.Select(x => x.Value).ToListAsync();
+        foreach (var secret in new[] { TestIdentity.Password, proposedPassword, invalidProof, setup.ManualKey })
+        {
+            Assert.DoesNotContain(h.Logs.Entries, message => message.Contains(secret));
+            Assert.DoesNotContain(values, value => value?.Contains(secret) == true);
+        }
+        Assert.DoesNotContain(h.Logs.Entries, message => message.Contains("ChangePassword"));
+    }
+
     private sealed class Harness : IDisposable
     {
         private readonly BudgetAppWebApplicationFactory root = new();
         public Clock Clock { get; } = new(); public string Address { get; } = $"mfa-{Guid.NewGuid():N}@example.test";
+        public MfaLogs Logs { get; } = new();
         public WebApplicationFactory<Program> Host { get; }
         public IReadOnlyList<EmailMessage> Messages => Host.Services.GetRequiredService<RecordingEmailSender>().Messages;
         public Harness()
         {
-            Host = root.WithWebHostBuilder(builder => builder.ConfigureTestServices(services => { services.RemoveAll<TimeProvider>(); services.AddSingleton<TimeProvider>(Clock); }));
+            Host = root.WithWebHostBuilder(builder => builder.ConfigureTestServices(services => {
+                services.RemoveAll<TimeProvider>(); services.AddSingleton<TimeProvider>(Clock);
+                services.AddSingleton<ILogger<LoginVerificationService>>(Logs);
+            }));
             using var scope = Host.Services.CreateScope(); scope.ServiceProvider.GetRequiredService<BudgetAppDbContext>().Database.EnsureCreated();
         }
         public HttpClient Client() => Host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
@@ -279,6 +372,14 @@ public sealed class MfaMethodsTests
             return ((System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(hash.AsSpan(offset, 4)) & 0x7fffffff) % 1000000).ToString("D6");
         }
         public void Dispose() { Host.Dispose(); root.Dispose(); }
+    }
+    private sealed class MfaLogs : ILogger<LoginVerificationService>
+    {
+        public ConcurrentQueue<string> Entries { get; } = new();
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+            Entries.Enqueue(formatter(state, exception));
     }
     private sealed class Clock : TimeProvider { private DateTimeOffset now = DateTimeOffset.UtcNow; public override DateTimeOffset GetUtcNow() => now; public void Advance(int seconds) => now += TimeSpan.FromSeconds(seconds); }
     private sealed record User(bool LoginVerificationEnabled);
